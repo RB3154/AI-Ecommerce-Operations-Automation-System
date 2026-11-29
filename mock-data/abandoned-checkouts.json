@@ -1,0 +1,20 @@
+[
+  {
+    "checkout_id": 3300000001, "token": "mock-checkout-token-0001", "customer_id": 7000000003, "hours_ago": 5,
+    "recovery_status": "pending", "recovery_attempts": 0, "last_contacted_hours_ago": null,
+    "line_items": [{"product_id": 8000000006, "variant_id": 4400000006, "title": "Stride Max Cushion Running Shoes", "quantity": 1, "price": 4299.00}],
+    "scenario": "New abandoned checkout - should get its first recovery email"
+  },
+  {
+    "checkout_id": 3300000002, "token": "mock-checkout-token-0002", "customer_id": 7000000004, "hours_ago": 50,
+    "recovery_status": "contacted", "recovery_attempts": 1, "last_contacted_hours_ago": 26,
+    "line_items": [{"product_id": 8000000004, "variant_id": 4400000004, "title": "Studio Monitor Headphones", "quantity": 1, "price": 5499.00}],
+    "scenario": "Already contacted once - due for the second (final) follow-up"
+  },
+  {
+    "checkout_id": 3300000003, "token": "mock-checkout-token-0003", "customer_id": 7000000008, "hours_ago": 30,
+    "recovery_status": "pending", "recovery_attempts": 0, "last_contacted_hours_ago": null,
+    "line_items": [{"product_id": 8000000008, "variant_id": 4400000008, "title": "Everyday Sneakers", "quantity": 2, "price": 1999.00}],
+    "scenario": "Customer later bought the same items (order #1008) - must be marked recovered, with no email sent"
+  }
+]

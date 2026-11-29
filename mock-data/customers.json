@@ -1,0 +1,10 @@
+[
+  {"shopify_customer_id": 7000000001, "first_name": "Priya",  "last_name": "Sharma", "email": "priya.sharma@example.com",  "phone": "+919800000001"},
+  {"shopify_customer_id": 7000000002, "first_name": "Arjun",  "last_name": "Mehta",  "email": "arjun.mehta@example.com",   "phone": "+919800000002"},
+  {"shopify_customer_id": 7000000003, "first_name": "Ananya", "last_name": "Iyer",   "email": "ananya.iyer@example.com",   "phone": "+919800000003"},
+  {"shopify_customer_id": 7000000004, "first_name": "Rohan",  "last_name": "Gupta",  "email": "rohan.gupta@example.com",   "phone": "+919800000004"},
+  {"shopify_customer_id": 7000000005, "first_name": "Kavya",  "last_name": "Reddy",  "email": "kavya.reddy@example.com",   "phone": "+919800000005"},
+  {"shopify_customer_id": 7000000006, "first_name": "Vikram", "last_name": "Singh",  "email": "vikram.singh@example.com",  "phone": "+919800000006"},
+  {"shopify_customer_id": 7000000007, "first_name": "Neha",   "last_name": "Kapoor", "email": "neha.kapoor@example.com",   "phone": "+919800000007"},
+  {"shopify_customer_id": 7000000008, "first_name": "Aditya", "last_name": "Rao",    "email": "aditya.rao@example.com",    "phone": "+919800000008"}
+]

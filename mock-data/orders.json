@@ -1,0 +1,81 @@
+[
+  {
+    "shopify_order_id": 5500000001, "order_number": "#1001", "customer_id": 7000000001, "hours_ago": 288,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [{"product_id": 8000000005, "variant_id": 4400000005, "sku": "FTW-RS-005", "title": "Stride Lite Running Shoes", "quantity": 1, "price": 2499.00}],
+    "shipping_address": {"name": "Priya Sharma", "address1": "12 MG Road", "city": "Bengaluru", "province": "Karnataka", "zip": "560001", "country": "India"},
+    "scenario": "Delivered order - 'where is my order' answers delivered"
+  },
+  {
+    "shopify_order_id": 5500000002, "order_number": "#1002", "customer_id": 7000000002, "hours_ago": 216,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000002, "variant_id": 4400000002, "sku": "AUD-EB-002", "title": "Bluetooth Earbuds Pro", "quantity": 1, "price": 2499.00},
+      {"product_id": 8000000015, "variant_id": 4400000015, "sku": "ACC-SK-015", "title": "Running Socks (3-pack)", "quantity": 2, "price": 449.00}
+    ],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Multi-item delivered order"
+  },
+  {
+    "shopify_order_id": 5500000003, "order_number": "#1003", "customer_id": 7000000003, "hours_ago": 168,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000009, "variant_id": 4400000009, "sku": "FIT-YM-009", "title": "Yoga Mat (6mm)", "quantity": 1, "price": 899.00},
+      {"product_id": 8000000011, "variant_id": 4400000011, "sku": "FIT-RB-011", "title": "Resistance Bands Set", "quantity": 1, "price": 699.00}
+    ],
+    "shipping_address": {"name": "Ananya Iyer", "address1": "21 Anna Salai", "city": "Chennai", "province": "Tamil Nadu", "zip": "600002", "country": "India"},
+    "scenario": "Delivered within return window - eligible 'changed mind' return"
+  },
+  {
+    "shopify_order_id": 5500000004, "order_number": "#1004", "customer_id": 7000000004, "hours_ago": 120,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [{"product_id": 8000000012, "variant_id": 4400000012, "sku": "FIT-SW-012", "title": "Fitness Smartwatch", "quantity": 1, "price": 7499.00}],
+    "shipping_address": {"name": "Rohan Gupta", "address1": "9 Park Street", "city": "Kolkata", "province": "West Bengal", "zip": "700016", "country": "India"},
+    "scenario": "High-value delivered order"
+  },
+  {
+    "shopify_order_id": 5500000005, "order_number": "#1005", "customer_id": 7000000005, "hours_ago": 72,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [{"product_id": 8000000001, "variant_id": 4400000001, "sku": "AUD-WH-001", "title": "AuraSound Wireless Headphones", "quantity": 1, "price": 3999.00}],
+    "shipping_address": {"name": "Kavya Reddy", "address1": "33 Jubilee Hills", "city": "Hyderabad", "province": "Telangana", "zip": "500033", "country": "India"},
+    "scenario": "Paid but not yet shipped - delivery status inquiry"
+  },
+  {
+    "shopify_order_id": 5500000006, "order_number": "#1006", "customer_id": 7000000006, "hours_ago": 48,
+    "financial_status": "pending", "fulfillment_status": null,
+    "line_items": [{"product_id": 8000000010, "variant_id": 4400000010, "sku": "FIT-DB-010", "title": "Adjustable Dumbbell Set", "quantity": 1, "price": 6999.00}],
+    "shipping_address": {"name": "Vikram Singh", "address1": "7 Civil Lines", "city": "Jaipur", "province": "Rajasthan", "zip": "302006", "country": "India"},
+    "scenario": "Payment pending (e.g. cash on delivery) - counts as a pending order"
+  },
+  {
+    "shopify_order_id": 5500000007, "order_number": "#1007", "customer_id": 7000000007, "hours_ago": 960,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000007, "variant_id": 4400000007, "sku": "FTW-TR-007", "title": "Trail Running Shoes", "quantity": 1, "price": 3799.00},
+      {"product_id": 8000000014, "variant_id": 4400000014, "sku": "ACC-BP-014", "title": "Sports Backpack 25L", "quantity": 1, "price": 1499.00}
+    ],
+    "shipping_address": {"name": "Neha Kapoor", "address1": "15 Sector 17", "city": "Chandigarh", "province": "Chandigarh", "zip": "160017", "country": "India"},
+    "scenario": "40 days old - outside the 30-day return window, so a return is ineligible"
+  },
+  {
+    "shopify_order_id": 5500000008, "order_number": "#1008", "customer_id": 7000000008, "hours_ago": 20,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [{"product_id": 8000000008, "variant_id": 4400000008, "sku": "FTW-SN-008", "title": "Everyday Sneakers", "quantity": 2, "price": 1999.00}],
+    "shipping_address": {"name": "Aditya Rao", "address1": "2 FC Road", "city": "Pune", "province": "Maharashtra", "zip": "411004", "country": "India"},
+    "scenario": "Customer completed purchase after abandoning checkout 3300000003 - recovery must stop"
+  },
+  {
+    "shopify_order_id": 5500000009, "order_number": "#1009", "customer_id": 7000000001, "hours_ago": 360,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [{"product_id": 8000000006, "variant_id": 4400000006, "sku": "FTW-RS-006", "title": "Stride Max Cushion Running Shoes", "quantity": 1, "price": 4299.00}],
+    "shipping_address": {"name": "Priya Sharma", "address1": "12 MG Road", "city": "Bengaluru", "province": "Karnataka", "zip": "560001", "country": "India"},
+    "scenario": "Repeat customer - 'damaged product' return test"
+  },
+  {
+    "shopify_order_id": 5500000010, "order_number": "#1010", "customer_id": 7000000002, "hours_ago": 96,
+    "financial_status": "voided", "fulfillment_status": null,
+    "line_items": [{"product_id": 8000000013, "variant_id": 4400000013, "sku": "ACC-WB-013", "title": "Insulated Water Bottle 1L", "quantity": 2, "price": 599.00}],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Cancelled (voided) order - a return or refund is ineligible because nothing was paid"
+  }
+]

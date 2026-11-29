@@ -1,0 +1,146 @@
+-- =============================================================================
+-- Seed data for MOCK MODE.
+-- The data itself lives in /mock-data/*.json (the single source of truth); this
+-- file only loads it. Every seeded row is marked is_simulated = true.
+-- Timestamps are relative to "now" (hours_ago), so reports always have recent data.
+-- =============================================================================
+\set ON_ERROR_STOP on
+\set customers_json `cat /mock-data/customers.json`
+\set products_json  `cat /mock-data/products.json`
+\set orders_json    `cat /mock-data/orders.json`
+\set checkouts_json `cat /mock-data/abandoned-checkouts.json`
+
+BEGIN;
+
+CREATE TEMP TABLE seed_input (name TEXT PRIMARY KEY, data JSONB NOT NULL) ON COMMIT DROP;
+INSERT INTO seed_input VALUES
+  ('customers',           :'customers_json'),
+  ('products',            :'products_json'),
+  ('orders',              :'orders_json'),
+  ('abandoned-checkouts', :'checkouts_json');
+
+-- ---------------------------------------------------------------- settings
+INSERT INTO settings (key, value, description) VALUES
+  ('store', '{"name": "Stride & Sound (Demo Store)", "currency": "INR",
+              "base_url": "https://mock-store.local", "support_email": "support@mock-store.local"}',
+   'Store identity used in customer messages and product links'),
+  ('default_low_stock_threshold', '10',
+   'Low-stock threshold for products that have no threshold of their own'),
+  ('return_window_days', '30',
+   'Returns are accepted up to this many days after the order date'),
+  ('abandoned_cart', '{"first_contact_after_hours": 1, "follow_up_after_hours": 24,
+                       "max_attempts": 2, "expire_after_days": 7}',
+   'Abandoned-cart recovery timing. Max 2 emails per checkout (no spamming).'),
+  ('refund_policy', '{"auto_refund": false, "requires_human_approval": true}',
+   'Refunds are never issued automatically');
+
+-- --------------------------------------------------------------- customers
+INSERT INTO customers (shopify_customer_id, name, email, phone, is_simulated)
+SELECT c.shopify_customer_id, c.first_name || ' ' || c.last_name, c.email, c.phone, true
+FROM jsonb_to_recordset((SELECT data FROM seed_input WHERE name = 'customers'))
+     AS c(shopify_customer_id BIGINT, first_name TEXT, last_name TEXT, email TEXT, phone TEXT);
+
+-- ---------------------------------------------------------------- products
+INSERT INTO products (shopify_product_id, shopify_variant_id, shopify_inventory_item_id, sku, title,
+                      description, category, price, inventory_quantity, low_stock_threshold,
+                      product_url, product_data, is_simulated)
+SELECT p.shopify_product_id, p.shopify_variant_id, p.shopify_inventory_item_id, p.sku, p.title,
+       p.description, p.category, p.price, p.inventory_quantity, p.low_stock_threshold,
+       (SELECT value ->> 'base_url' FROM settings WHERE key = 'store') || '/products/' || p.handle,
+       jsonb_build_object('handle', p.handle, 'tags', p.tags, 'specs', p.specs),
+       true
+FROM jsonb_to_recordset((SELECT data FROM seed_input WHERE name = 'products'))
+     AS p(shopify_product_id BIGINT, shopify_variant_id BIGINT, shopify_inventory_item_id BIGINT,
+          sku TEXT, title TEXT, handle TEXT, category TEXT, price NUMERIC, inventory_quantity INT,
+          low_stock_threshold INT, description TEXT, tags JSONB, specs JSONB);
+
+-- ------------------------------------------------------------------ orders
+-- total_amount is CALCULATED from the line items (quantity x price), never typed by hand
+INSERT INTO orders (shopify_order_id, order_number, customer_id, total_amount, currency,
+                    payment_status, fulfillment_status, order_data, is_simulated, created_at, updated_at)
+SELECT o.shopify_order_id,
+       o.order_number,
+       c.id,
+       (SELECT SUM((li ->> 'quantity')::int * (li ->> 'price')::numeric)
+          FROM jsonb_array_elements(o.line_items) li),
+       'INR',
+       o.financial_status,
+       COALESCE(o.fulfillment_status, 'unfulfilled'),   -- Shopify sends null for unfulfilled
+       jsonb_build_object('id', o.shopify_order_id, 'order_number', o.order_number,
+                          'financial_status', o.financial_status,
+                          'fulfillment_status', o.fulfillment_status,
+                          'line_items', o.line_items, 'shipping_address', o.shipping_address,
+                          'scenario', o.scenario),
+       true,
+       now() - make_interval(hours => o.hours_ago),
+       now() - make_interval(hours => o.hours_ago)
+FROM jsonb_to_recordset((SELECT data FROM seed_input WHERE name = 'orders'))
+     AS o(shopify_order_id BIGINT, order_number TEXT, customer_id BIGINT, hours_ago INT,
+          financial_status TEXT, fulfillment_status TEXT, line_items JSONB,
+          shipping_address JSONB, scenario TEXT)
+JOIN customers c ON c.shopify_customer_id = o.customer_id;
+
+-- --------------------------------------------------------- abandoned carts
+INSERT INTO abandoned_carts (checkout_id, customer_id, cart_value, currency, cart_items, recovery_url,
+                             recovery_status, recovery_attempts, last_contacted_at, next_follow_up_at,
+                             checkout_data, is_simulated, created_at, updated_at)
+SELECT a.checkout_id,
+       c.id,
+       (SELECT SUM((li ->> 'quantity')::int * (li ->> 'price')::numeric)
+          FROM jsonb_array_elements(a.line_items) li),
+       'INR',
+       a.line_items,
+       (SELECT value ->> 'base_url' FROM settings WHERE key = 'store') || '/checkouts/recover/' || a.token,
+       a.recovery_status,
+       a.recovery_attempts,
+       now() - make_interval(hours => a.last_contacted_hours_ago),
+       CASE WHEN a.last_contacted_hours_ago IS NULL
+            THEN now() - make_interval(hours => a.hours_ago)
+                 + make_interval(hours => (cfg.value ->> 'first_contact_after_hours')::int)
+            ELSE now() - make_interval(hours => a.last_contacted_hours_ago)
+                 + make_interval(hours => (cfg.value ->> 'follow_up_after_hours')::int)
+       END,
+       jsonb_build_object('id', a.checkout_id, 'token', a.token, 'line_items', a.line_items,
+                          'scenario', a.scenario),
+       true,
+       now() - make_interval(hours => a.hours_ago),
+       now() - make_interval(hours => a.hours_ago)
+FROM jsonb_to_recordset((SELECT data FROM seed_input WHERE name = 'abandoned-checkouts'))
+     AS a(checkout_id BIGINT, token TEXT, customer_id BIGINT, hours_ago INT, recovery_status TEXT,
+          recovery_attempts INT, last_contacted_hours_ago INT, line_items JSONB, scenario TEXT)
+JOIN customers c ON c.shopify_customer_id = a.customer_id
+CROSS JOIN (SELECT value FROM settings WHERE key = 'abandoned_cart') cfg;
+
+-- ------------------------------------------- initial inventory snapshot
+INSERT INTO inventory_logs (product_id, previous_quantity, current_quantity, inventory_status,
+                            threshold_used, source)
+SELECT id, NULL, inventory_quantity, inventory_status, effective_threshold, 'seed'
+FROM product_stock_status;
+
+INSERT INTO automation_logs (workflow_name, event_type, execution_status, details)
+VALUES ('database-seed', 'seed', 'success', '{"mode": "mock", "note": "Initial mock data loaded"}');
+
+-- ------------------------------------------------------- sanity check
+-- Fail loudly if any JSON record was silently dropped (e.g. an unknown customer ID)
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN
+    SELECT s.name, jsonb_array_length(s.data) AS expected,
+           CASE s.name
+             WHEN 'customers'           THEN (SELECT count(*) FROM customers)
+             WHEN 'products'            THEN (SELECT count(*) FROM products)
+             WHEN 'orders'              THEN (SELECT count(*) FROM orders)
+             WHEN 'abandoned-checkouts' THEN (SELECT count(*) FROM abandoned_carts)
+           END AS loaded
+    FROM seed_input s
+  LOOP
+    IF r.expected <> r.loaded THEN
+      RAISE EXCEPTION 'Seed mismatch for %: % in JSON, % loaded', r.name, r.expected, r.loaded;
+    END IF;
+    RAISE NOTICE 'seeded %: % rows', r.name, r.loaded;
+  END LOOP;
+END $$;
+
+COMMIT;

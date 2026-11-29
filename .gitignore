@@ -1,0 +1,17 @@
+# Secrets
+.env
+*.env.local
+
+# Local exports that may contain decrypted credentials
+credentials*.json
+**/decrypted/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Logs
+*.log

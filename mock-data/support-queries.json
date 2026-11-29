@@ -1,0 +1,12 @@
+[
+  {"id": "sq-001", "channel": "form", "customer_email": "kavya.reddy@example.com", "message": "Hi, where is my order #1005? I ordered headphones 3 days ago.", "expected_intent": "order_inquiry", "expected_outcome": "answered: paid, not yet shipped"},
+  {"id": "sq-002", "channel": "form", "customer_email": "priya.sharma@example.com", "message": "Has my order #1001 been delivered?", "expected_intent": "shipping_inquiry", "expected_outcome": "answered: fulfilled/delivered"},
+  {"id": "sq-003", "channel": "form", "customer_email": "rohan.gupta@example.com", "message": "What is your return policy?", "expected_intent": "return_inquiry", "expected_outcome": "answered from the knowledge base only"},
+  {"id": "sq-004", "channel": "form", "customer_email": "ananya.iyer@example.com", "message": "Do you offer refunds if I don't like the product?", "expected_intent": "refund_inquiry", "expected_outcome": "answered from the knowledge base only"},
+  {"id": "sq-005", "channel": "form", "customer_email": "neha.kapoor@example.com", "message": "Is the portable bluetooth speaker available?", "expected_intent": "product_inquiry", "expected_outcome": "answered: currently out of stock"},
+  {"id": "sq-006", "channel": "form", "customer_email": "arjun.mehta@example.com", "message": "What's the battery life of the AuraSound headphones and do they have noise cancellation?", "expected_intent": "product_inquiry", "expected_outcome": "answered from product specs"},
+  {"id": "sq-007", "channel": "form", "customer_email": "vikram.singh@example.com", "message": "How can I cancel my order #1006?", "expected_intent": "order_inquiry", "expected_outcome": "answered with cancellation policy; cancellation itself goes to a human"},
+  {"id": "sq-008", "channel": "form", "customer_email": "aditya.rao@example.com", "message": "Which payment methods do you support?", "expected_intent": "general_inquiry", "expected_outcome": "answered from the knowledge base"},
+  {"id": "sq-009", "channel": "form", "customer_email": "priya.sharma@example.com", "message": "This is the second time my shoes arrived damaged. I'm really unhappy and want to speak to a real person.", "expected_intent": "complaint", "expected_outcome": "escalated: dissatisfied customer + human requested"},
+  {"id": "sq-010", "channel": "form", "customer_email": "rohan.gupta@example.com", "message": "Can you help me file my income tax return?", "expected_intent": "general_inquiry", "expected_outcome": "unsupported: politely declined or escalated, no made-up answer"}
+]
