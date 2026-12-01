@@ -1,0 +1,51 @@
+# Code-node scripts
+
+Every Code node, SQL query and AI prompt used in the n8n workflows, one file per node.
+Each folder is one workflow. Files are numbered in the order the nodes run, so a folder reads top to bottom like the workflow.
+
+To use a file: open the matching node in n8n, select all of its code, and paste in the file's contents.
+
+## module-1-order-management/ (workflow: "Module 1 · Order Management")
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-validate-and-normalise-order.js` | Validate & normalise order | Code | Checks the order and turns it into one clean `order` object; lists errors and warnings |
+| `02-save-customer-and-order.sql` | Save customer + order | Postgres | Finds or creates the customer, inserts the order once (duplicates are ignored) |
+| `03-classify-order.js` | Classify order | Code | Fixed rules: ready to fulfil / awaiting payment / needs review; whether to email the customer |
+| `04-ai-note-prompts.md` | AI (Groq): write personal note | Basic LLM Chain | The prompt and system message for Groq's personal note |
+| `05-check-ai-note.js` | Check AI note (or fallback) | Code | Rejects an unsafe AI note (digits, money, links, promises) and uses a standard one instead |
+| `06-build-confirmation-email.js` | Build confirmation email | Code | Builds the email subject, HTML and text from the order data (never from the AI) |
+| `07-prepare-slack-message.js` | Prepare Slack message | Code | Builds the team's Slack summary, including whether the email was sent |
+
+`log-entries/`: one Code node per ending of the workflow, each building the row for **SUB · Log Automation Event**:
+
+| File | n8n node | Runs after |
+|---|---|---|
+| `rejected.js` | Log entry: rejected | Respond 401 Unauthorized |
+| `duplicate-webhook.js` | Log entry: duplicate webhook | Respond 200 (duplicate) |
+| `invalid-payload.js` | Log entry: invalid payload | Respond 400 Bad Request |
+| `db-failure.js` | Log entry: DB failure | Respond 500 (retry later) |
+| `duplicate-order.js` | Log entry: duplicate order | Respond 200 (order already stored) |
+| `processed.js` | Log entry: processed | Slack: new order |
+
+## sub-shopify-webhook-guard/ (workflow: "SUB · Shopify Webhook Guard")
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-verify-shopify-signature.js` | Verify Shopify signature | Code | Recomputes Shopify's HMAC signature from the raw body and compares it |
+| `02-claim-webhook-id.sql` | Claim webhook ID (idempotency) | Postgres | Records the delivery ID in `processed_events` and reports whether it was seen before |
+| `03-decide-verdict.js` | Decide verdict | Code | One answer for the caller: `process`, `duplicate` or `rejected` |
+
+## sub-log-automation-event/ (workflow: "SUB · Log Automation Event")
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-write-log-and-close-event.sql` | Write log + close event | Postgres | Writes one row to `automation_logs` and marks the delivery completed or failed |
+
+## sub-notify-slack/ (workflow: "SUB · Notify Slack")
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-report-result.js` | Report result | Code | Turns Slack's reply into `slack_ok` / `slack_error` for the caller |
+
+Query parameters for the Postgres nodes are written at the top of each `.sql` file.

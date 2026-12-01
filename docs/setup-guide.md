@@ -56,6 +56,49 @@ On the **first** start, Postgres automatically:
 
 Click **Save**. n8n tests the connection, and you should see "Connection tested successfully".
 
+**`Groq`** (type: Groq): the AI provider (free tier, no card). Sign up at console.groq.com, then go to **API Keys → Create API Key** (it starts with `gsk_`).
+
+To switch AI off, set `AI_PROVIDER=none` in `.env` and run `docker compose up -d n8n`. If the AI call fails, or with `none`, the workflow uses a standard pre-written note, so orders are never blocked.
+
+**`Slack Bot`** (type: Slack API → Access Token): a bot token (`xoxb-...`), created like this:
+1. In your free Slack workspace, create a public channel (e.g. `#store-ops`). Click the channel name, copy the **Channel ID** (starts with `C`) from the bottom of the *About* tab, and put it in `.env` as `SLACK_CHANNEL`. Use the ID, not the name: posting by name returned `channel_not_found` in testing.
+2. Go to https://api.slack.com/apps → **Create New App** → *From scratch* → pick your workspace.
+3. **OAuth & Permissions** → *Bot Token Scopes* → add `chat:write`.
+4. Click **Install to Workspace**, then copy the **Bot User OAuth Token**.
+5. In Slack, open the channel and type `/invite @<your app name>`.
+
+No Slack yet? Save a placeholder token. Notifications then fail and the run is logged as `partial`, but orders are still processed.
+
+> The credential **names** must match exactly (`Ecommerce DB`, `Mailpit SMTP`, `Groq`, `Slack Bot`). When workflows are imported, n8n links each node to the credential with that name.
+
+## 4. Import and publish the workflows (Phase 2+)
+Create the credentials above **first**, then run:
+```bash
+docker compose exec n8n n8n import:workflow --separate --input=/workflows
+docker compose exec n8n n8n publish:workflow --id=MAIbciX6PaG4JlFj   # SUB · Shopify Webhook Guard
+docker compose exec n8n n8n publish:workflow --id=MSAn7N1X66i3Jk9K   # SUB · Log Automation Event
+docker compose exec n8n n8n publish:workflow --id=P6XQfciNsSq2ISqv   # SUB · Notify Slack
+docker compose exec n8n n8n publish:workflow --id=BXXFRoAGW2ISqNjw   # Module 1 · Order Management
+docker compose restart n8n
+```
+- Use the CLI rather than the editor's *Import from file*: the CLI keeps each workflow's fixed ID, and that ID is how a parent workflow finds its sub-workflows.
+- Sub-workflows must be **published** first: n8n refuses to publish a workflow that calls an unpublished sub-workflow. A published parent runs the published version of each sub-workflow.
+- The files in `workflows/` are exports of the workflows as built and tested in n8n (Module 1, 2026-12-01). The scripts inside the Code and Postgres nodes are also kept as separate files in `code-nodes/`.
+- Re-running the import overwrites the workflows with the versions in `workflows/`. Publish them again afterwards.
+
+## 5. Send a test order (mock mode)
+```bash
+python tests/send_webhook.py orders/create tests/sample-payloads/shopify-orders-create.json
+```
+`tests/send_webhook.py` signs the payload with `SHOPIFY_WEBHOOK_SECRET` from `.env`, exactly as Shopify does. Then check:
+- **Mailpit** (http://localhost:8025): the confirmation email for order #1011
+- **Slack** (the channel in `SLACK_CHANNEL`): the new-order notification
+- **n8n → Executions**: the run, node by node
+- **Database:** `SELECT * FROM automation_logs ORDER BY id DESC LIMIT 5;`
+
+The scenarios that were run (duplicates, invalid payload, bad signature, DB failure, retry) and their real outputs are in [tests/test-results.md](../tests/test-results.md).
+After testing, reset the business data with the reset command below, so that order #1011 can be sent again as a new order.
+
 ## Everyday commands
 | Task | Command |
 |---|---|

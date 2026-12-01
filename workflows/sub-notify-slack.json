@@ -1,0 +1,95 @@
+{
+  "id": "P6XQfciNsSq2ISqv",
+  "name": "SUB · Notify Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b69680f0-7d06-424a-8776-9fdcf614edbf",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{$env.SLACK_CHANNEL}}",
+          "mode": "id"
+        },
+        "text": "={{$json.text}}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "b4418a2f-0fa4-4d09-93b5-1a51a77b5c92",
+      "name": "Post to Slack",
+      "webhookId": "452b8829-e08a-4148-9869-967841417d80",
+      "retryOnFail": true,
+      "credentials": {
+        "slackApi": {
+          "id": "s0RGD8xsCGoBbE5V",
+          "name": "Slack Bot"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// SUB · Notify Slack → \"Report result\"\n// Turns Slack's reply into a simple answer for the calling workflow:\n//   slack_ok: true/false, slack_error: the reason (or null).\n// \"Post to Slack\" is set to continue on error, so a failure arrives here as { error }.\n\nconst r = $input.first().json;\nconst failed = Boolean(r.error) || r.ok === false;\n\nreturn [{\n  json: {\n    slack_ok: !failed,\n    slack_error: failed ? String(r.error?.message || r.error || 'Slack API returned ok=false') : null,\n  },\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "11e86fc8-8395-4a4a-8341-554e4acc16aa",
+      "name": "Report result"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to Slack": {
+      "main": [
+        [
+          {
+            "node": "Report result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "tags": [],
+  "active": false,
+  "pinData": {}
+}

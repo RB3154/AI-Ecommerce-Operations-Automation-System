@@ -32,7 +32,9 @@ INSERT INTO settings (key, value, description) VALUES
                        "max_attempts": 2, "expire_after_days": 7}',
    'Abandoned-cart recovery timing. Max 2 emails per checkout (no spamming).'),
   ('refund_policy', '{"auto_refund": false, "requires_human_approval": true}',
-   'Refunds are never issued automatically');
+   'Refunds are never issued automatically'),
+  ('order_rules', '{"high_value_threshold": 10000}',
+   'Orders at or above this total are flagged as high value in Slack (Module 1)');
 
 -- --------------------------------------------------------------- customers
 INSERT INTO customers (shopify_customer_id, name, email, phone, is_simulated)

@@ -27,3 +27,127 @@ DB tests ran **as `ecommerce_app`** (the role the workflows use), over TCP with 
 
 ### Not yet tested (needs the user)
 - Creating the n8n owner account and the `Ecommerce DB` / `Mailpit SMTP` credentials in the n8n UI.
+
+## Phase 2 · Module 1 (Order Management), Stages 1–3 (run 2026-11-29 22:4x IST)
+
+Workflow: the user's hand-built `Module 1 · Order Management` (Webhook → Validate → Payload valid? → Save customer + order → New order? → replies).
+It was published temporarily so the production URL could be used, then unpublished again. Sender: `tests/send_webhook.py`, signed with `SHOPIFY_WEBHOOK_SECRET` (signature checking arrives in Stage 7). Mock mode.
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | New order #1011 | 200 accepted | `HTTP 200 {"status":"accepted","order_number":"#1011"}` | ✅ Pass |
+| 2 | Same order again, new webhook ID | 200 duplicate_order, nothing stored twice | `HTTP 200 {"status":"duplicate_order","order_number":"#1011"}` | ✅ Pass |
+| 3 | Invalid payload | 400 with error list | `HTTP 400 {"status":"invalid_payload","errors":["Missing or invalid order id","Missing or invalid customer email","total_price must be a non-negative amount (got \"-50.00\")","Order has no line items"]}` | ✅ Pass |
+| 4 | Database insert failure (total too large for NUMERIC(12,2)) | 500, nothing stored | `HTTP 500 {"status":"error","reason":"Order could not be stored; please retry"}` | ✅ Pass |
+
+Database check after the tests: exactly 1 row for #1011 (Meera Nair, 2948.00, paid, unfulfilled, is_simulated = true, 2 line items, Kochi); 0 rows for the failure order; 1 customer row for meera.nair@example.com.
+Afterwards, the business data was reset with `load-ecommerce.sh` (back to 10 seeded orders).
+
+Not yet tested: the email, AI note, Slack, signature check and webhook-ID duplicate guard (Stages 4–7).
+
+## Phase 2 · Module 1 (Order Management), Stage 4: confirmation email (run 2026-11-30 ~14:30 IST)
+
+New nodes: Respond 200 Accepted → Classify order (Code, `code-nodes/module-1-order-management/03-classify-order.js`) → Send customer email? (If) → Build confirmation email (Code, `code-nodes/module-1-order-management/06-build-confirmation-email.js`) → Send confirmation email (Send Email, `Mailpit SMTP`).
+The workflow was published temporarily, then unpublished. Mock mode, so every email is marked `[TEST]` and carries a "SIMULATED ORDER" banner.
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | New paid order #1011 | 200 accepted + 1 email | `HTTP 200 {"status":"accepted","order_number":"#1011"}`; Mailpit: `From: "Stride & Sound (Demo Store)" <support@mock-store.local>`, `To: meera.nair@example.com`, `Subject: [TEST] Your order is confirmed #1011 - Stride & Sound (Demo Store)`; text and HTML bodies; total ₹2,948.00 | ✅ Pass |
+| 2 | Same order again | 200 duplicate_order, no 2nd email | `HTTP 200 {"status":"duplicate_order","order_number":"#1011"}`; Mailpit still holds 1 email | ✅ Pass |
+| 3 | New order #1012 with `financial_status: refunded` | 200 accepted, classified needs_review, no email | `HTTP 200 {"status":"accepted","order_number":"#1012"}`; execution success; Mailpit still holds 1 email | ✅ Pass |
+
+### Issue found and fixed
+- In the first run the sender showed as `"Stride & Sound"`, because email headers treat `(Demo Store)` as a comment. The display name is now quoted in the `from` field.
+- Classify order now sends an unknown or missing payment status to `needs_review` with no email, instead of crashing (the validator doesn't check that field).
+
+Afterwards, the business data was reset with `load-ecommerce.sh`.
+
+## Phase 2 · Module 1 (Order Management), Stage 5: Groq personal note (run 2026-11-30 ~14:55 IST)
+
+New nodes: Send customer email? → AI turned on? (If on `$env.AI_PROVIDER`) → AI (Groq): write personal note (Basic LLM Chain + Groq Chat Model `openai/gpt-oss-20b`, retry 2× / 3 s, on error continue) → Check AI note (or fallback) (Code, `code-nodes/module-1-order-management/05-check-ai-note.js`) → Build confirmation email. The false output of AI turned on? also goes to Check AI note.
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | New order #1011, `AI_PROVIDER=groq` | Email with Groq's note, ai_status `generated` | HTTP 200 accepted; execution 15 success; `ai_status: generated`; email opens: "Thank you for choosing Stride & Sound. We have received your order and will begin processing it shortly. Your new running shoes and socks will be ready for you soon." Order facts (₹2,948.00, items, address) come from the order data, not the AI. | ✅ Pass |
+| 2 | Same order, `AI_PROVIDER=none` (data reset first) | Groq node skipped, fallback note, ai_status `fallback_ai_disabled` | HTTP 200 accepted; execution 16 success; AI node did not run; `ai_status: fallback_ai_disabled`; email opens with the pre-written note | ✅ Pass |
+
+### Issue found and fixed
+- First run (execution 14): Groq wrote the note but no email was sent. While wiring the false output, the link from the AI node to Check AI note had been deleted. The user reconnected it.
+
+Not tested yet: the `fallback_failed_validation` path (an AI note containing digits, money or promises) and the `fallback_ai_error` path (Groq unreachable).
+Afterwards, `AI_PROVIDER` was set back to `groq`, the workflow was unpublished, and the business data was reset.
+
+## Phase 2 · Module 1 (Order Management), Stage 6: Slack alert (run 2026-12-01 ~10:35 IST)
+
+Changes: Send confirmation email now uses Retry On Fail and On Error = Continue. New nodes: Prepare Slack message (Code, `code-nodes/module-1-order-management/07-prepare-slack-message.js`), which receives input from Send confirmation email and from the false output of Send customer email?, → Slack : new order (Slack, Send message, channel **By ID** `{{ $env.SLACK_CHANNEL }}`, retry, on error continue).
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | Paid order #1011 | Email + Slack summary (📦, email sent, AI note) | HTTP 200 accepted; execution 19 success; 1 email in Mailpit; Slack `ok: true`, channel C0CMLL5PUAF | ✅ Pass |
+| 2 | Refunded order #1012 | No email, Slack ⚠️ needs-review summary | HTTP 200 accepted; execution 20 success; still 1 email in Mailpit; Slack `ok: true` | ✅ Pass |
+
+Slack message text (#1011), built by code:
+```
+:package: *New order #1011*: ₹2,948.00  _(SIMULATED)_
+*Customer:* Meera Nair (new customer)
+*Items:* 1 × Stride Lite Running Shoes, 1 × Running Socks (3-pack)
+*Payment:* paid  ·  *Class:* Ready to fulfil
+*Confirmation email:* :white_check_mark: sent
+*Personal note:* written by AI (checked)
+```
+
+### Issue found and fixed
+- First run (executions 17–18): Slack returned `channel_not_found` when the channel was given **by name** (`#n8n-project-2`), even though the channel is public and the bot is a member. Fix: `SLACK_CHANNEL` now holds the channel ID (`.env` and `.env.example` updated) and the Slack node uses **By ID**. The failed Slack call didn't stop the workflow (on error continue), which also confirmed that setting works.
+
+Not tested yet: the email-failure path (the Slack message shows "FAILED, resend manually").
+Afterwards, the workflow was unpublished and the business data was reset.
+
+## Phase 2 · Module 1, Stage 7a: SUB · Notify Slack sub-workflow (run 2026-12-01 ~11:05 IST)
+
+New workflow `SUB · Notify Slack` (id `P6XQfciNsSq2ISqv`): When Executed by Another Workflow (accept all data) → Post to Slack (By ID `$env.SLACK_CHANNEL`, retry, on error continue) → Report result (Code, `code-nodes/sub-notify-slack/01-report-result.js`). In the main workflow, the Slack node was replaced by `Slack: new order` (Execute Sub-workflow, wait for completion).
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | Paid order #1011 | Main workflow calls the sub, Slack posts, sub returns slack_ok | Main execution 21 success → `Slack: new order` returned `{"slack_ok": true, "slack_error": null}`; sub execution 22 success, `Post to Slack` `ok: true` | ✅ Pass |
+
+Learned: n8n refuses to publish a workflow that calls an unpublished sub-workflow ("Please publish all referenced sub-workflows first"). `SUB · Notify Slack` now stays published; the main workflow was unpublished again after the test.
+
+## Phase 2 · Module 1, Stage 7b: SUB · Log Automation Event (run 2026-12-01 ~11:25 IST)
+
+New workflow `SUB · Log Automation Event` (id `MSAn7N1X66i3Jk9K`, published): When Executed by Another Workflow → Write log + close event (Postgres, `code-nodes/sub-log-automation-event/01-write-log-and-close-event.sql`).
+Main workflow: four Code nodes (`Log entry: invalid payload / DB failure / duplicate order / processed`, `code-nodes/module-1-order-management/log-entries/*.js`) after the four endings, all feeding one shared `Log: automation event` (Execute Sub-workflow). The user built the sub-workflow; the main-workflow wiring was done by Claude (export → script → `n8n import:workflow`) at the user's request, after two log nodes had been connected between the Webhook and Validate nodes by mistake.
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | New order #1011 | 200 + log `success` | HTTP 200 accepted; automation_logs row 2: exec 23, `success`, details `{slack_ok: true, ai_status: "generated", order_class: "ready_to_fulfil", …}` | ✅ Pass |
+| 2 | Same order again | 200 + log `skipped_duplicate` | HTTP 200 duplicate_order; row 3: exec 26, `skipped_duplicate`, "Order already stored …" | ✅ Pass |
+| 3 | Invalid payload | 400 + log `failed` with errors | HTTP 400; row 4: exec 28, `failed`, "Invalid payload: Missing or invalid order id; …" | ✅ Pass |
+| 4 | DB failure (#1013) | 500 + log `failed` with the DB reason | HTTP 500; row 6: exec 32, `failed`, "Database insert failed: numeric field overflow: A field with precision 12, scale 2 must round to an absolute value less than 10^10." | ✅ Pass |
+
+### Issue found and fixed
+- In the first run (row 5) the DB-failure message was `[object Object]`: the Postgres error output puts the reason in `message` and `error.description`, not `error.message`. Fixed in `m1-log-entry-db-failure.js` and retested (row 6).
+
+Afterwards, the main workflow was unpublished (both sub-workflows stay published) and the business data was reset.
+
+## Phase 2 · Module 1, Stage 7c: SUB · Shopify Webhook Guard (run 2026-12-01 ~11:35 IST)
+
+New workflow `SUB · Shopify Webhook Guard` (id `MAIbciX6PaG4JlFj`, published): When Executed by Another Workflow → Verify Shopify signature (Code, HMAC-SHA256 over the raw body with `SHOPIFY_WEBHOOK_SECRET`, constant-time compare) → Claim webhook ID (idempotency) (Postgres, `processed_events`) → Decide verdict (Code).
+Main workflow: Webhook → Guard: verify + de-duplicate (Execute Sub-workflow) → Route by verdict (Switch: process / duplicate / rejected) → process: Validate & normalise order; duplicate: Respond 200 (duplicate) → Log entry: duplicate webhook → Log; rejected: Respond 401 Unauthorized → Log entry: rejected → Log.
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | New order, webhook ID w-1 | 200 accepted | `HTTP 200 {"status":"accepted","order_number":"#1011"}`; log `success`; event w-1 `completed` | ✅ Pass |
+| 2 | Same delivery again (w-1) | 200 duplicate, nothing re-run | `HTTP 200 {"status":"duplicate","reason":"Webhook ID already seen (status: processing, received 2 times)"}`; log `skipped_duplicate`; still 1 email | ✅ Pass |
+| 3 | Wrong signature | 401, nothing stored | `HTTP 401 {"status":"rejected","reason":"Signature does not match (not sent by our Shopify store, or the body was altered)"}`; log `failed`; no processed_events row | ✅ Pass |
+| 4 | Same order, new delivery ID (w-2) | 200 duplicate_order | `HTTP 200 {"status":"duplicate_order","order_number":"#1011"}`; log `skipped_duplicate`; event w-2 `completed` | ✅ Pass |
+| 5 | Invalid payload (w-3) | 400, event failed | `HTTP 400 {"status":"invalid_payload",…}`; log `failed`; event w-3 `failed` | ✅ Pass |
+| 6 | DB failure (w-4) | 500, event failed | `HTTP 500`; log `failed` "numeric field overflow…"; event w-4 `failed` | ✅ Pass |
+| 7 | Shopify retries the failed delivery (w-4) | Allowed through again (not treated as duplicate) | `HTTP 500` again (the same bad data fails again); event w-4 `received_count = 2`, `failed`; second log row | ✅ Pass |
+
+Database after the run: exactly 1 row for order #1011, 0 for #1013, 1 email in Mailpit.
+Note on test 2: the status shows `processing` because the reply to Shopify is sent before the email, Slack and log steps finish. That is correct: a delivery that is still in progress is also treated as a duplicate.
+
+### Issue found and fixed
+- Rule 2 of Route by verdict first had a literal (non-expression) value, then an invisible leading space (`= {{$json.verdict}}`), so `duplicate` would never have matched. Fixed by Claude via export/import before testing.
+
+Afterwards, the main workflow was unpublished (all three sub-workflows stay published) and the business data was reset.

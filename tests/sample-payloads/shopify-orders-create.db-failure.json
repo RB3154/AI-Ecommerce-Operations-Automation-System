@@ -1,0 +1,46 @@
+{
+  "id": 5500000013,
+  "admin_graphql_api_id": "gid://shopify/Order/5500000011",
+  "name": "#1013",
+  "order_number": 1013,
+  "email": "meera.nair@example.com",
+  "phone": "+919800000009",
+  "created_at": "2026-11-29T10:15:00+05:30",
+  "updated_at": "2026-11-29T10:15:00+05:30",
+  "currency": "INR",
+  "subtotal_price": "99999999999.00",
+  "total_tax": "0.00",
+  "total_discounts": "0.00",
+  "total_price": "99999999999.00",
+  "financial_status": "paid",
+  "fulfillment_status": null,
+  "test": true,
+  "customer": {
+    "id": 7000000009,
+    "email": "meera.nair@example.com",
+    "first_name": "Meera",
+    "last_name": "Nair",
+    "phone": "+919800000009"
+  },
+  "line_items": [
+    {
+      "id": 9900000001,
+      "product_id": 8000000005,
+      "variant_id": 4400000005,
+      "sku": "FTW-RS-005",
+      "title": "Stride Lite Running Shoes",
+      "quantity": 1,
+      "price": "99999999999.00"
+    }
+  ],
+  "shipping_address": {
+    "first_name": "Meera",
+    "last_name": "Nair",
+    "address1": "8 Marine Drive",
+    "city": "Kochi",
+    "province": "Kerala",
+    "zip": "682031",
+    "country": "India",
+    "phone": "+919800000009"
+  }
+}

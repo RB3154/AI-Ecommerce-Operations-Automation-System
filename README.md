@@ -5,7 +5,7 @@ An integrated, AI-assisted automation system for an online store, built on **n8n
 > Status: **Phase 1 (Foundation) complete.** Business workflows arrive in Phase 2 onward.
 
 ## Stack
-n8n · PostgreSQL 16 · Qdrant · Mailpit (dev email) · Anthropic Claude · Shopify (mock mode by default) · Slack · Docker Compose
+n8n · PostgreSQL 16 · Qdrant · Mailpit (dev email) · Groq (LLM, free tier) · Shopify (mock mode by default) · Slack · Docker Compose
 
 ## Quick start
 ```bash

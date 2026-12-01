@@ -67,6 +67,14 @@ services:
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
       # mock = simulated Shopify data from Postgres, live = real Shopify Admin API
       APP_MODE: ${APP_MODE:-mock}
+      # Shopify webhook signing secret (Phase 2). Workflows read it via $env; it is never stored in workflow JSON.
+      SHOPIFY_WEBHOOK_SECRET: ${SHOPIFY_WEBHOOK_SECRET}
+      # Slack channel for business notifications (not a secret; the bot token lives in n8n credentials)
+      SLACK_CHANNEL: ${SLACK_CHANNEL:-#store-ops}
+      # Which AI writes customer-facing text: groq (free tier) | none (standard text only)
+      AI_PROVIDER: ${AI_PROVIDER:-groq}
+      # Groq model ID (see console.groq.com/docs/models). API keys live in n8n credentials, not here.
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
     volumes:
       - n8n_data:/home/node/.n8n
       # Lets the n8n CLI import workflow files from the repo
