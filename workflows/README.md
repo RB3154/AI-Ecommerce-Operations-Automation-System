@@ -14,6 +14,7 @@ workflows/
 |---|---|---|---|---|
 | `module-1-order-management.json` | Module 1 · Order Management | `BXXFRoAGW2ISqNjw` | Webhook `POST /webhook/shopify/orders-create` | Guard, Notify Slack, Log |
 | `module-6a-inventory-update.json` | Module 6a · Inventory Update | `7utvIInyxWOTKjfS` | Webhook `POST /webhook/shopify/inventory-levels-update` | Guard, Notify Slack, Log |
+| `module-6b-daily-inventory-report.json` | Module 6b · Daily Inventory Report | `8Fo5Dhrh85jF2IyT` | Schedule, every day 09:00 (Asia/Kolkata); also a manual "Run now" trigger | Notify Slack, Log |
 
 ## sub-workflows/
 

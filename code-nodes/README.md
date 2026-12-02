@@ -47,6 +47,25 @@ To use a file: open the matching node in n8n, select all of its code, and paste 
 | `unknown-product.js` | Log entry: unknown product | Respond 200 (unknown product) |
 | `processed.js` | Log entry: processed | Slack: inventory alert, or the false output of Alert needed? |
 
+## module-6b-daily-inventory-report/ (workflow: "Module 6b · Daily Inventory Report")
+
+Starts from **Every day at 09:00** (Schedule Trigger) or **Run now (manual test)** (Manual Trigger, used for testing).
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-get-inventory-snapshot.sql` | Get inventory snapshot | Postgres | Every number in the report: status counts, out/low/watch lists, 24-hour changes, 7-day sales pace |
+| `02-build-report-facts.js` | Build report facts | Code | Tidies the SQL result and writes the facts the AI may read |
+| `03-ai-summary-prompts.md` | AI (Groq): write summary | Basic LLM Chain | Prompt and system message: 2 to 4 sentences, words only |
+| `04-check-ai-summary.js` | Check AI summary (or fallback) | Code | Rejects AI text with digits, money, links or markup and uses a code-written summary instead |
+| `05-build-slack-report.js` | Build Slack report | Code | Builds the daily report from the SQL numbers plus the checked summary |
+
+`log-entries/`:
+
+| File | n8n node | Runs after |
+|---|---|---|
+| `report-sent.js` | Log entry: report sent | Slack: daily report |
+| `db-failure.js` | Log entry: DB failure | Error output of Get inventory snapshot |
+
 ## sub-shopify-webhook-guard/ (workflow: "SUB · Shopify Webhook Guard")
 
 | File | n8n node | Node type | What it does |

@@ -205,3 +205,21 @@ Business data reset first. Mock mode, so every alert is marked _(SIMULATED)_.
 | 5 | Same webhook ID as 1 again | 200 duplicate, no second alert | `HTTP 200 {"status":"duplicate","reason":"Webhook ID already seen (status: completed, received 2 times)"}`; log `skipped_duplicate` | ✅ Pass |
 
 All 4 accepted deliveries are now `completed` in processed_events (before Stage 3 they stayed `processing`).
+
+## Phase 2 · Module 6b (Daily Inventory Report): full run (2026-12-02 ~22:50 IST)
+
+Workflow `Module 6b · Daily Inventory Report` (ID `8Fo5Dhrh85jF2IyT`): Every day at 09:00 / Run now (manual test) → Get inventory snapshot (SQL) → Build report facts → AI turned on? → AI (Groq): write summary → Check AI summary (or fallback) → Build Slack report → Slack: daily report → Log. Error output of the query → Log entry: DB failure → Log.
+Stages 1 and 2 were built by the user in the editor (Stage 1 run checked: execution 140); Stage 3, the manual trigger and the layout were added by Claude via export/import. Tests ran with `n8n execute` (a separate CLI process, so `AI_PROVIDER` could be changed for one run without restarting n8n). Mock mode. Data: state after the 6a tests (3 out of stock, 2 low, Earbuds 40 → 0 and Headphones 5 → 30 in the last 24 hours).
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | Generate daily report, AI on | Report with SQL numbers + checked AI summary, posted to Slack, logged | Groq: "Out of stock: Bluetooth Earbuds Pro, Insulated Water Bottle 1L, Portable Bluetooth Speaker. Running low: Adjustable Dumbbell Set, Stride Max Cushion Running Shoes. Notable changes: AuraSound Wireless Headphones were restocked…"; check `generated`, no problems; slack_ok true; automation_logs row 9 `success` | ✅ Pass |
+| 2 | AI off (`AI_PROVIDER=none` for that run) | Groq skipped, code-written summary used | AI node did not run; `fallback_ai_disabled`; summary "Restock first: Bluetooth Earbuds Pro, Insulated Water Bottle 1L and Portable Bluetooth Speaker are out of stock. Running low: …"; slack_ok true; row 10 `success` | ✅ Pass |
+| 3 | Database failure (SELECT on inventory_logs revoked from `ecommerce_app` for the run, then granted back) | No report, failure logged | Nodes run: Run now → Get inventory snapshot → Log entry: DB failure → Log: DB failure; row 11 `failed`: "Inventory snapshot query failed: permission denied for table inventory_logs"; grants afterwards INSERT, SELECT, UPDATE (as before) | ✅ Pass |
+
+Report numbers checked against the database: 15 products, 10 in stock, 2 low (Dumbbells 3/5, Stride Max 8/10), 3 out, 498 units on hand, Earbuds 40 → 0 (3 updates), Headphones 5 → 30.
+
+### Issues found and fixed
+- **First AI run (Stage 2, execution 141) passed the check but broke the rules**: it wrote quantities as words ("from forty to zero") and left two out-of-stock products out of the summary. The prompt now requires out-of-stock products first, by name, and forbids quantities in digits or words; the check now also rejects number words and any summary that does not name every out-of-stock product. Re-test of execution 141's text: rejected (`contains a number written in words`, `does not mention out-of-stock: …`).
+- Second AI run used "twenty-four hours", copied from the facts ("last 24 hours"): the facts now say "since yesterday" and the check ignores that time phrase. Re-test: test 1 above.
+- While writing the check, `\b` in a regex was turned into a control character by a Python string (no word boundaries, so number words were not caught). Rewritten with a raw string and re-tested.
