@@ -28,6 +28,25 @@ To use a file: open the matching node in n8n, select all of its code, and paste 
 | `duplicate-order.js` | Log entry: duplicate order | Respond 200 (order already stored) |
 | `processed.js` | Log entry: processed | Slack: new order |
 
+## module-6a-inventory-update/ (workflow: "Module 6a · Inventory Update")
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-validate-inventory-update.js` | Validate inventory update | Code | Checks the `inventory_levels/update` body (item ID, new stock level) before anything is stored |
+| `02-save-stock-level.sql` | Save stock level | Postgres | Finds the product, saves the new quantity, writes an `inventory_logs` row, returns old and new status |
+| `03-decide-alert.js` | Decide alert | Code | Alerts only when the status changes (low / out / back in stock) and writes the Slack text |
+
+`log-entries/`: one Code node per ending, each building the row for **SUB · Log Automation Event**:
+
+| File | n8n node | Runs after |
+|---|---|---|
+| `rejected.js` | Log entry: rejected | Respond 401 Unauthorized |
+| `duplicate-webhook.js` | Log entry: duplicate webhook | Respond 200 (duplicate) |
+| `invalid-payload.js` | Log entry: invalid payload | Respond 400 Bad Request |
+| `db-failure.js` | Log entry: DB failure | Respond 500 (retry later) |
+| `unknown-product.js` | Log entry: unknown product | Respond 200 (unknown product) |
+| `processed.js` | Log entry: processed | Slack: inventory alert, or the false output of Alert needed? |
+
 ## sub-shopify-webhook-guard/ (workflow: "SUB · Shopify Webhook Guard")
 
 | File | n8n node | Node type | What it does |

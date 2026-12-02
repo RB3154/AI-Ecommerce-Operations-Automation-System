@@ -11,7 +11,8 @@ Examples (run from the project root):
   python tests/send_webhook.py orders/create tests/sample-payloads/shopify-orders-create.json --bad-signature
   python tests/send_webhook.py orders/create tests/sample-payloads/shopify-orders-create.json --test-url
 
-Topics map to n8n paths: orders/create -> /webhook/shopify/orders-create
+Topics map to n8n paths (/ and _ become -): orders/create -> /webhook/shopify/orders-create,
+  inventory_levels/update -> /webhook/shopify/inventory-levels-update
 """
 import argparse, base64, hashlib, hmac, json, os, sys, urllib.error, urllib.request, uuid
 
@@ -56,7 +57,7 @@ def main():
 
     base = args.base_url or f"http://localhost:{env.get('N8N_HOST_PORT', '5679')}"
     prefix = "webhook-test" if args.test_url else "webhook"
-    url = f"{base}/{prefix}/shopify/{args.topic.replace('/', '-')}"
+    url = f"{base}/{prefix}/shopify/{args.topic.replace('/', '-').replace('_', '-')}"
 
     req = urllib.request.Request(url, data=raw, method="POST", headers={
         "Content-Type": "application/json",

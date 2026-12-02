@@ -1,6 +1,6 @@
 # Prompt: order confirmation personal note (Module 1)
 
-Used in `workflows/order-management.json` by **AI (Groq): write personal note** (Basic LLM Chain + Groq Chat Model; model from `GROQ_MODEL` in `.env`, default `openai/gpt-oss-20b`). Set `AI_PROVIDER=none` to switch AI off. If you edit this prompt, edit the node's System message too.
+Used in `workflows/modules/module-1-order-management.json` by **AI (Groq): write personal note** (Basic LLM Chain + Groq Chat Model; model from `GROQ_MODEL` in `.env`, default `openai/gpt-oss-20b`). Set `AI_PROVIDER=none` to switch AI off. If you edit this prompt, edit the node's System message too.
 
 ## What the AI receives
 Only: customer first name, product titles, whether payment is received, store name. It never sees prices, quantities, totals, email address or shipping address, so it cannot misstate them.

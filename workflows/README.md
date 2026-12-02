@@ -1,0 +1,35 @@
+# Workflows
+
+Exports of the n8n workflows as built and tested in the editor. The script inside each Code and Postgres node is also kept as a separate file in [`code-nodes/`](../code-nodes/README.md), in the same order as the nodes run.
+
+```
+workflows/
+├── modules/          one workflow per business module (each has its own trigger)
+└── sub-workflows/    shared helpers that modules call with an Execute Sub-workflow node
+```
+
+## modules/
+
+| File | n8n workflow | ID | Trigger | Calls |
+|---|---|---|---|---|
+| `module-1-order-management.json` | Module 1 · Order Management | `BXXFRoAGW2ISqNjw` | Webhook `POST /webhook/shopify/orders-create` | Guard, Notify Slack, Log |
+| `module-6a-inventory-update.json` | Module 6a · Inventory Update | `7utvIInyxWOTKjfS` | Webhook `POST /webhook/shopify/inventory-levels-update` | Guard, Notify Slack, Log |
+
+## sub-workflows/
+
+| File | n8n workflow | ID | What it does |
+|---|---|---|---|
+| `sub-shopify-webhook-guard.json` | SUB · Shopify Webhook Guard | `MAIbciX6PaG4JlFj` | Verifies the Shopify signature and catches repeated deliveries; answers `process`, `duplicate` or `rejected` |
+| `sub-log-automation-event.json` | SUB · Log Automation Event | `MSAn7N1X66i3Jk9K` | Writes one row to `automation_logs` and marks the delivery completed or failed |
+| `sub-notify-slack.json` | SUB · Notify Slack | `P6XQfciNsSq2ISqv` | Posts a message to the Slack channel and reports `slack_ok` / `slack_error` |
+
+## Importing
+
+Import the **sub-workflows first**, then the modules, and publish in the same order (n8n refuses to publish a workflow that calls an unpublished sub-workflow). The commands are in [docs/setup-guide.md](../docs/setup-guide.md#4-import-and-publish-the-workflows-phase-2), step 4.
+
+The IDs above are fixed: a module finds its sub-workflows by ID, so import with the CLI (which keeps them), not the editor's *Import from file*.
+
+## Naming
+
+- Modules: `module-<number>-<name>.json`, matching the spec's module numbers and the folder names in `code-nodes/`.
+- Sub-workflows: `sub-<name>.json`, matching the `SUB · …` name in n8n.

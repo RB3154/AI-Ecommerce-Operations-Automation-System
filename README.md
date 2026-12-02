@@ -21,7 +21,9 @@ database/                 schema.sql, seed.sql, init + reset scripts
 mock-data/                simulated store data (single source of truth for the seed)
 tests/sample-payloads/    Shopify-shaped webhook bodies for testing
 tests/test-results.md     recorded test runs
-workflows/                n8n workflow JSON (from Phase 2)
+workflows/modules/        n8n workflow JSON, one per business module
+workflows/sub-workflows/  shared helper workflows (webhook guard, Slack, logging)
+code-nodes/               the script inside each Code / Postgres node, in run order
 ai/                       prompts + knowledge base (from Phase 3)
 docs/                     setup guide, architecture, workflow docs
 ```

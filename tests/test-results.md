@@ -151,3 +151,57 @@ Note on test 2: the status shows `processing` because the reply to Shopify is se
 - Rule 2 of Route by verdict first had a literal (non-expression) value, then an invisible leading space (`= {{$json.verdict}}`), so `duplicate` would never have matched. Fixed by Claude via export/import before testing.
 
 Afterwards, the main workflow was unpublished (all three sub-workflows stay published) and the business data was reset.
+
+## Phase 2 · Module 6a (Inventory Update), Stage 1: guard + validation (run 2026-12-02 ~18:35 IST)
+
+Workflow: the user's hand-built `Module 6a · Inventory Update` (guard block copied from Module 1 → Validate inventory update → Payload valid? → 400 branch). Published by the user from the editor (no n8n restart). Sender: `tests/send_webhook.py`. Mock mode.
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | Wrong signature | 401, logged as failed | `HTTP 401 {"status":"rejected","reason":"Signature does not match (not sent by our Shopify store, or the body was altered)"}`; automation_logs row 34 `failed` | ✅ Pass |
+| 2 | Invalid payload (no item ID, `available: "lots"`) | 400 with error list, logged, event marked failed | `HTTP 400 {"status":"invalid_payload","errors":["Missing or invalid inventory_item_id","available must be a whole number (got \"lots\")"]}`; log row 35 `failed`; processed_events `failed` | ✅ Pass |
+| 3 | Same webhook ID sent twice | 2nd: 200 duplicate, logged as skipped_duplicate | 1st: `HTTP 200` (empty body: the valid path ends there until Stage 2); 2nd: `HTTP 200 {"status":"duplicate","reason":"Webhook ID already seen (status: processing, received 2 times)"}`; log row 36 `skipped_duplicate`; received_count = 2 | ✅ Pass |
+
+No stock was changed (0 webhook rows in inventory_logs), as expected before Stage 2.
+
+### Issue found and fixed
+- `tests/send_webhook.py` turned `inventory_levels/update` into `/shopify/inventory_levels-update` (it only replaced `/`), so the first call got 404. It now also replaces `_` with `-`. Module 1's `orders/create` path is unchanged.
+
+## Phase 2 · Module 6a (Inventory Update), Stage 2: save stock level (run 2026-12-02 ~20:50 IST)
+
+New nodes: Save stock level (Postgres, `02-save-stock-level.sql`) → Product found? → Respond 200 Accepted; unknown-product and DB-failure rows, each with its log entry.
+Business data reset with `load-ecommerce.sh` first, then Stage 1 + 2 tests run together against the published workflow. Mock mode.
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | Wrong signature | 401, logged | `HTTP 401 {"status":"rejected",...}`; log `failed` | ✅ Pass |
+| 2 | Invalid payload | 400, logged once, event failed | `HTTP 400 {"status":"invalid_payload","errors":[...2 errors]}`; 1 log row `failed` | ✅ Pass |
+| 3 | **Product falls below threshold**: Earbuds 40 → 7 | 200, stock saved, status low_stock | `HTTP 200 {"status":"accepted","product":"Bluetooth Earbuds Pro","previous_quantity":40,"current_quantity":7,"inventory_status":"low_stock"}`; inventory_logs 40→7 low_stock | ✅ Pass |
+| 4 | **Duplicate inventory event** (same webhook ID as 3) | 200 duplicate, nothing saved twice | `HTTP 200 {"status":"duplicate","reason":"Webhook ID already seen (status: processing, received 2 times)"}`; still 1 inventory_logs row for it | ✅ Pass |
+| 5 | **Product becomes out of stock**: Earbuds 7 → 0 | 200, out_of_stock | `HTTP 200 {...,"previous_quantity":7,"current_quantity":0,"inventory_status":"out_of_stock"}` | ✅ Pass |
+| 6 | **Inventory increases**: Headphones 5 → 30 | 200, in_stock | `HTTP 200 {"status":"accepted","product":"AuraSound Wireless Headphones","previous_quantity":5,"current_quantity":30,"inventory_status":"in_stock"}` | ✅ Pass |
+| 7 | Unknown inventory item | 200 unknown_product, nothing stored, logged, event completed | `HTTP 200 {"status":"unknown_product","inventory_item_id":"4599999999"}`; log `failed`; event `completed` | ✅ Pass |
+| 8 | DB failure (item ID sent as text, too large for BIGINT) | 500, nothing stored, logged, event failed so a retry is allowed | `HTTP 500 {"status":"error","reason":"Stock level could not be stored; please retry"}`; log `failed` ("value ... is out of range for type bigint"); event `failed` | ✅ Pass |
+
+Final stock: Earbuds 0, Headphones 30. Accepted events stay `processing` until Stage 3 adds the processed log entry.
+Slack alerts are not tested yet (Stage 3).
+
+### Issues found and fixed
+- **First run of test 8: the 500 was sent but no log row was written.** Cause: n8n evaluates `{{ }}` expressions inside a Postgres query **even inside `--` comments**. The SQL files documented their Query Parameters expression in a comment, so n8n pasted the multi-line error message into the log query's comment; the text after the line break became SQL → `Syntax error at line 1 near ","`. This was also a potential SQL-injection path (webhook text inside the query). Fixed by removing `{{ }}` from every SQL comment, in the 4 files and in the 4 live n8n nodes (6a Save stock level, Module 1 Save customer + order, guard Claim webhook ID, log Write log + close event); the guard, log and 6a workflows were re-published. Re-test: pass (row 8 above).
+- A stray connection Log: invalid payload → Log: unknown product (from copy-paste) would have logged invalid payloads twice; removed before testing.
+- Large IDs sent as JSON **numbers** lose precision in JavaScript and are rejected by validation (400), which is safe.
+
+## Phase 2 · Module 6a (Inventory Update), Stage 3: Slack alert + final log (run 2026-12-02 ~21:20 IST)
+
+New nodes: Decide alert (Code, `03-decide-alert.js`) → Alert needed? → Slack: inventory alert (SUB · Notify Slack) → Log entry: processed (2 inputs) → Log: processed.
+Business data reset first. Mock mode, so every alert is marked _(SIMULATED)_.
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | Earbuds 40 → 7 (in → low) | 200, Slack "Low stock" alert, log success | `HTTP 200 {...,"previous_quantity":40,"current_quantity":7,"inventory_status":"low_stock"}`; log `success`, alert_type `low_stock`, slack_ok `true` | ✅ Pass |
+| 2 | Earbuds 7 → 6 (low → low) | 200, **no** Slack alert, still logged | `HTTP 200 {...,"previous_quantity":7,"current_quantity":6,"inventory_status":"low_stock"}`; log `success`, alert_type null, slack_ok null | ✅ Pass |
+| 3 | Earbuds 6 → 0 (low → out) | 200, Slack "Out of stock" alert | `HTTP 200 {...,"current_quantity":0,"inventory_status":"out_of_stock"}`; log `success`, alert_type `out_of_stock`, slack_ok `true` | ✅ Pass |
+| 4 | Headphones 5 → 30 (low → in) | 200, Slack "Back in stock" alert | `HTTP 200 {"status":"accepted","product":"AuraSound Wireless Headphones",...,"inventory_status":"in_stock"}`; log `success`, alert_type `in_stock`, slack_ok `true` | ✅ Pass |
+| 5 | Same webhook ID as 1 again | 200 duplicate, no second alert | `HTTP 200 {"status":"duplicate","reason":"Webhook ID already seen (status: completed, received 2 times)"}`; log `skipped_duplicate` | ✅ Pass |
+
+All 4 accepted deliveries are now `completed` in processed_events (before Stage 3 they stayed `processing`).

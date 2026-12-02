@@ -1,6 +1,8 @@
 -- SUB · Log Automation Event → "Write log + close event" (Postgres, Execute Query)
 -- Query Parameters (Options → Query Parameters), in Expression mode:
--- {{ [ $json.workflow_name, $json.execution_reference, $json.event_type, $json.execution_status, $json.error_message || null, $json.details || {}, $json.event_row_id || null, $json.event_status || null ] }}
+-- [ $json.workflow_name, $json.execution_reference, $json.event_type, $json.execution_status, $json.error_message || null, $json.details || {}, $json.event_row_id || null, $json.event_status || null ]
+-- (Shown WITHOUT its double curly braces on purpose: n8n evaluates curly-brace expressions even inside SQL comments.
+--  Type the braces around this list in the Query Parameters box.)
 --
 -- 1. Writes one row to automation_logs (the run history).
 -- 2. If an event_row_id is given (from the webhook guard, Stage 7c), marks that webhook delivery

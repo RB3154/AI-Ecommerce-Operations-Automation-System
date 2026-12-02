@@ -1,0 +1,151 @@
+[
+  {
+    "updatedAt": "2026-12-01T05:49:59.648Z",
+    "createdAt": "2026-12-01T05:47:02.005Z",
+    "id": "MAIbciX6PaG4JlFj",
+    "name": "SUB · Shopify Webhook Guard",
+    "description": null,
+    "active": true,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {
+          "inputSource": "passthrough"
+        },
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          0,
+          0
+        ],
+        "id": "db1c0d77-4b42-4248-b10a-124940683fc7",
+        "name": "When Executed by Another Workflow"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "-- SUB · Shopify Webhook Guard → \"Claim webhook ID (idempotency)\" (Postgres, Execute Query)\n-- Query Parameters (Options → Query Parameters), in Expression mode:\n-- [ $json.topic, $json.webhook_id, $json.signature_ok ]\n-- (Shown WITHOUT its double curly braces on purpose: n8n evaluates curly-brace expressions even inside SQL comments.\n--  Type the braces around this list in the Query Parameters box.)\n--\n-- Records the webhook ID in processed_events. If it was already recorded, the event is a duplicate,\n-- unless the earlier attempt FAILED, in which case a retry is allowed.\n-- Does nothing (returns NULLs) when the signature was not valid.\nWITH args AS (\n  SELECT $1::text AS event_type, $2::text AS event_id, $3::boolean AS signature_ok\n),\nprior AS (\n  SELECT p.status\n  FROM processed_events p, args\n  WHERE p.source = 'shopify' AND p.event_id = args.event_id\n),\nclaimed AS (\n  INSERT INTO processed_events (source, event_type, event_id)\n  SELECT 'shopify', event_type, event_id FROM args WHERE signature_ok\n  ON CONFLICT (source, event_id) DO UPDATE\n    SET received_count   = processed_events.received_count + 1,\n        last_received_at = now(),\n        status = CASE WHEN processed_events.status = 'failed' THEN 'processing'\n                      ELSE processed_events.status END\n  RETURNING id, received_count\n)\nSELECT (SELECT id FROM claimed)             AS event_row_id,\n       (SELECT received_count FROM claimed) AS received_count,\n       (SELECT status FROM prior)           AS prior_status;\n",
+          "options": {
+            "queryReplacement": "={{[ $json.topic, $json.webhook_id, $json.signature_ok ]}}"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.8,
+        "position": [
+          448,
+          0
+        ],
+        "id": "829dea0a-70e8-4704-a9d0-091e814a20a8",
+        "name": "Claim webhook ID (idempotency)",
+        "retryOnFail": true,
+        "credentials": {
+          "postgres": {
+            "id": "FSAEUXbCbVPIHYm1",
+            "name": "Ecommerce DB"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "// SUB · Shopify Webhook Guard → \"Decide verdict\"\n// Turns the two checks into ONE answer for the calling workflow:\n//   verdict = process   → new, genuine delivery: go ahead\n//           = duplicate → genuine, but we already received this exact delivery: reply 200, do nothing\n//           = rejected  → signature wrong or missing: reply 401\nconst v = $('Verify Shopify signature').first().json;\nconst claim = $input.first().json;\n\nlet verdict, httpStatus, reason = v.reason;\nif (!v.signature_ok) {\n  verdict = 'rejected';\n  httpStatus = 401;\n} else if (claim.prior_status === null || claim.prior_status === undefined || claim.prior_status === 'failed') {\n  verdict = 'process';\n  httpStatus = 200;\n  reason = claim.prior_status === 'failed' ? 'Retry of a previously failed delivery' : null;\n} else {\n  verdict = 'duplicate';\n  httpStatus = 200;            // 200 so Shopify stops re-sending\n  reason = `Webhook ID already seen (status: ${claim.prior_status}, received ${claim.received_count} times)`;\n}\n\nreturn [{\n  json: {\n    verdict,\n    http_status: httpStatus,\n    reason,\n    webhook_id: v.webhook_id,\n    topic: v.topic,\n    shop_domain: v.shop_domain,\n    event_row_id: claim.event_row_id ?? null,\n    received_count: claim.received_count ?? null,\n    headers: v.headers,\n    body: v.body,\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          672,
+          0
+        ],
+        "id": "14c546d5-2581-4a1d-8722-fff31d1dfed5",
+        "name": "Decide verdict"
+      },
+      {
+        "parameters": {
+          "jsCode": "// SUB · Shopify Webhook Guard → \"Verify Shopify signature\"\n// Shopify signs every webhook: base64( HMAC-SHA256(raw request body, webhook secret) ).\n// We recompute it from the RAW bytes (re-serialised JSON would not match) and compare in constant time.\n// Input: the Webhook node's item (headers + body + the raw body as binary \"data\").\nconst crypto = require('crypto');\n\nconst item = $input.first();\nconst h = item.json.headers || {};\nconst secret = $env.SHOPIFY_WEBHOOK_SECRET;\nconst webhookId = h['x-shopify-webhook-id'] || null;\nconst topic = h['x-shopify-topic'] || null;\nconst signature = h['x-shopify-hmac-sha256'] || null;\n\nlet reason = null;\nif (!secret) {\n  reason = 'SHOPIFY_WEBHOOK_SECRET is not configured, so every webhook is refused (fail closed)';\n} else if (!signature) {\n  reason = 'Missing X-Shopify-Hmac-Sha256 header';\n} else if (!webhookId || !topic) {\n  reason = 'Missing X-Shopify-Webhook-Id or X-Shopify-Topic header';\n} else if (!item.binary || !item.binary.data) {\n  reason = 'Raw body not available (Webhook node needs the Raw Body option)';\n} else {\n  const raw = await this.helpers.getBinaryDataBuffer(0, 'data');\n  const expected = crypto.createHmac('sha256', secret).update(raw).digest();\n  const given = Buffer.from(String(signature), 'base64');\n  const ok = given.length === expected.length && crypto.timingSafeEqual(given, expected);\n  if (!ok) reason = 'Signature does not match (not sent by our Shopify store, or the body was altered)';\n}\n\nreturn [{\n  json: {\n    signature_ok: reason === null,\n    reason,\n    webhook_id: webhookId,\n    topic,\n    shop_domain: h['x-shopify-shop-domain'] || null,\n    headers: h,\n    body: item.json.body ?? null,\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          224,
+          0
+        ],
+        "id": "86295912-7ca0-4a1e-b1b0-6269389c6757",
+        "name": "Verify Shopify signature"
+      }
+    ],
+    "connections": {
+      "When Executed by Another Workflow": {
+        "main": [
+          [
+            {
+              "node": "Verify Shopify signature",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Claim webhook ID (idempotency)": {
+        "main": [
+          [
+            {
+              "node": "Decide verdict",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verify Shopify signature": {
+        "main": [
+          [
+            {
+              "node": "Claim webhook ID (idempotency)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "staticData": null,
+    "meta": {
+      "templateCredsSetupCompleted": true
+    },
+    "nodeGroups": [],
+    "pinData": {},
+    "versionId": "c94a6902-85f7-485e-980e-500141919ff1",
+    "activeVersionId": "c94a6902-85f7-485e-980e-500141919ff1",
+    "versionCounter": 18,
+    "triggerCount": 0,
+    "sourceWorkflowId": null,
+    "tags": [],
+    "shared": [
+      {
+        "updatedAt": "2026-12-01T05:47:02.005Z",
+        "createdAt": "2026-12-01T05:47:02.005Z",
+        "role": "workflow:owner",
+        "workflowId": "MAIbciX6PaG4JlFj",
+        "projectId": "BoriXBKZVwHUVxeU",
+        "project": {
+          "updatedAt": "2026-11-29T12:19:41.389Z",
+          "createdAt": "2026-11-29T09:38:00.704Z",
+          "id": "BoriXBKZVwHUVxeU",
+          "name": "Rudra Bhardwaj <rudra.bhardwaj3154@gmail.com>",
+          "type": "personal",
+          "icon": null,
+          "description": null,
+          "customTelemetryTags": [],
+          "creatorId": "ed3481d3-ca94-4c67-a708-c361b097a1f9"
+        }
+      }
+    ],
+    "versionMetadata": {
+      "name": "Shopify Webhook Guard 1",
+      "description": ""
+    }
+  }
+]

@@ -1,0 +1,103 @@
+[
+  {
+    "updatedAt": "2026-12-01T05:37:44.543Z",
+    "createdAt": "2026-12-01T05:34:26.028Z",
+    "id": "MSAn7N1X66i3Jk9K",
+    "name": "SUB · Log Automation Event",
+    "description": null,
+    "active": true,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {
+          "inputSource": "passthrough"
+        },
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          0,
+          0
+        ],
+        "id": "3375cf2a-799b-41f1-b6d1-665b905dd76d",
+        "name": "When Executed by Another Workflow"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "-- SUB · Log Automation Event → \"Write log + close event\" (Postgres, Execute Query)\n-- Query Parameters (Options → Query Parameters), in Expression mode:\n-- [ $json.workflow_name, $json.execution_reference, $json.event_type, $json.execution_status, $json.error_message || null, $json.details || {}, $json.event_row_id || null, $json.event_status || null ]\n-- (Shown WITHOUT its double curly braces on purpose: n8n evaluates curly-brace expressions even inside SQL comments.\n--  Type the braces around this list in the Query Parameters box.)\n--\n-- 1. Writes one row to automation_logs (the run history).\n-- 2. If an event_row_id is given (from the webhook guard, Stage 7c), marks that webhook delivery\n--    completed or failed in processed_events. Before 7c it is null, so step 2 does nothing.\nWITH log AS (\n  INSERT INTO automation_logs (workflow_name, execution_reference, event_type, execution_status,\n                               error_message, details)\n  VALUES ($1, $2, $3, $4, $5, COALESCE($6::jsonb, '{}'::jsonb))\n  RETURNING id\n),\nev AS (\n  UPDATE processed_events\n     SET status        = $8::text,\n         completed_at  = CASE WHEN $8::text = 'completed' THEN now() END,\n         error_message = $5\n   WHERE id = $7::bigint AND $8::text IS NOT NULL\n  RETURNING id\n)\nSELECT (SELECT id FROM log) AS log_id, (SELECT count(*) FROM ev)::int AS events_closed;\n",
+          "options": {
+            "queryReplacement": "={{[ $json.workflow_name, $json.execution_reference, $json.event_type, $json.execution_status, $json.error_message || null, $json.details || {}, $json.event_row_id || null, $json.event_status || null ]}}"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.8,
+        "position": [
+          224,
+          0
+        ],
+        "id": "3c8e742b-6234-4324-9577-db0442782d36",
+        "name": "Write log + close event",
+        "retryOnFail": true,
+        "credentials": {
+          "postgres": {
+            "id": "FSAEUXbCbVPIHYm1",
+            "name": "Ecommerce DB"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "When Executed by Another Workflow": {
+        "main": [
+          [
+            {
+              "node": "Write log + close event",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "staticData": null,
+    "meta": {
+      "templateCredsSetupCompleted": true
+    },
+    "nodeGroups": [],
+    "pinData": {},
+    "versionId": "9d8a71da-9e62-46ee-8dc5-d51d51851008",
+    "activeVersionId": "9d8a71da-9e62-46ee-8dc5-d51d51851008",
+    "versionCounter": 12,
+    "triggerCount": 0,
+    "sourceWorkflowId": null,
+    "tags": [],
+    "shared": [
+      {
+        "updatedAt": "2026-12-01T05:34:26.028Z",
+        "createdAt": "2026-12-01T05:34:26.028Z",
+        "role": "workflow:owner",
+        "workflowId": "MSAn7N1X66i3Jk9K",
+        "projectId": "BoriXBKZVwHUVxeU",
+        "project": {
+          "updatedAt": "2026-11-29T12:19:41.389Z",
+          "createdAt": "2026-11-29T09:38:00.704Z",
+          "id": "BoriXBKZVwHUVxeU",
+          "name": "Rudra Bhardwaj <rudra.bhardwaj3154@gmail.com>",
+          "type": "personal",
+          "icon": null,
+          "description": null,
+          "customTelemetryTags": [],
+          "creatorId": "ed3481d3-ca94-4c67-a708-c361b097a1f9"
+        }
+      }
+    ],
+    "versionMetadata": {
+      "name": "Log Automation Event subworkflow 1",
+      "description": ""
+    }
+  }
+]

@@ -1,6 +1,8 @@
 -- SUB · Shopify Webhook Guard → "Claim webhook ID (idempotency)" (Postgres, Execute Query)
 -- Query Parameters (Options → Query Parameters), in Expression mode:
--- {{ [ $json.topic, $json.webhook_id, $json.signature_ok ] }}
+-- [ $json.topic, $json.webhook_id, $json.signature_ok ]
+-- (Shown WITHOUT its double curly braces on purpose: n8n evaluates curly-brace expressions even inside SQL comments.
+--  Type the braces around this list in the Query Parameters box.)
 --
 -- Records the webhook ID in processed_events. If it was already recorded, the event is a duplicate,
 -- unless the earlier attempt FAILED, in which case a retry is allowed.

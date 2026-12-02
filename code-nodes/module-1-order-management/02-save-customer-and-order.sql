@@ -1,6 +1,8 @@
 -- Module 1 · Order Management, Stage 3
 -- n8n node: "Save customer + order" (Postgres node, Operation: Execute Query)
--- Options → Query Parameters (expression):  {{ [ $json.order ] }}
+-- Options → Query Parameters (expression):  [ $json.order ]
+-- (Shown WITHOUT its double curly braces on purpose: n8n evaluates curly-brace expressions even inside SQL comments.
+--  Type the braces around this list in the Query Parameters box.)
 --   → the whole cleaned order object from "Validate & normalise order" arrives here as $1 (JSON)
 --
 -- ONE statement = one transaction: find-or-create the customer, then insert the order.
