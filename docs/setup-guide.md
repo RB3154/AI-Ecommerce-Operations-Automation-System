@@ -30,7 +30,7 @@ On the **first** start, Postgres automatically:
 | n8n | http://localhost:5679 | Workflow editor |
 | Mailpit | http://localhost:8025 | Test inbox: every email the system sends lands here |
 | Qdrant | http://localhost:6333/dashboard | Vector database (used from Phase 3) |
-| Postgres | localhost:5433 | Optional: for a DB client such as DBeaver or pgAdmin |
+| Postgres | localhost:5433 | View the data with DBeaver: host `localhost`, port `5433`, database `ecommerce`, user `ecommerce_app`, password = `ECOMMERCE_DB_PASSWORD` from `.env` |
 
 ## 3. First-time n8n setup (in the browser)
 1. Open http://localhost:5679 and create the **owner account** (it's local only, so any email is fine).

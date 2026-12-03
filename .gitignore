@@ -15,3 +15,6 @@ desktop.ini
 
 # Logs
 *.log
+
+# Manual n8n editor test files (kept local, not committed)
+manual test cases/

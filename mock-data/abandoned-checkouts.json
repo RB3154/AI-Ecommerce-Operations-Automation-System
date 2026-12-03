@@ -16,5 +16,7 @@
     "recovery_status": "pending", "recovery_attempts": 0, "last_contacted_hours_ago": null,
     "line_items": [{"product_id": 8000000008, "variant_id": 4400000008, "title": "Everyday Sneakers", "quantity": 2, "price": 1999.00}],
     "scenario": "Customer later bought the same items (order #1008) - must be marked recovered, with no email sent"
-  }
+  },
+  {"checkout_id": 3300000101, "token": "mock-checkout-token-0101", "customer_id": 7000000006, "hours_ago": 20, "recovery_status": "pending", "recovery_attempts": 0, "last_contacted_hours_ago": null, "line_items": [{"product_id": 8000000009, "variant_id": 4400000009, "title": "Yoga Mat (6mm)", "quantity": 1, "price": 899.0}], "scenario": "Recent abandoned checkout (report: recoverable)"},
+  {"checkout_id": 3300000102, "token": "mock-checkout-token-0102", "customer_id": 7000000005, "hours_ago": 200, "recovery_status": "exhausted", "recovery_attempts": 2, "last_contacted_hours_ago": 150, "line_items": [{"product_id": 8000000004, "variant_id": 4400000004, "title": "Studio Monitor Headphones", "quantity": 1, "price": 5499.0}], "scenario": "Two reminders sent, no purchase (report: not recoverable)"}
 ]

@@ -223,3 +223,53 @@ Report numbers checked against the database: 15 products, 10 in stock, 2 low (Du
 - **First AI run (Stage 2, execution 141) passed the check but broke the rules**: it wrote quantities as words ("from forty to zero") and left two out-of-stock products out of the summary. The prompt now requires out-of-stock products first, by name, and forbids quantities in digits or words; the check now also rejects number words and any summary that does not name every out-of-stock product. Re-test of execution 141's text: rejected (`contains a number written in words`, `does not mention out-of-stock: …`).
 - Second AI run used "twenty-four hours", copied from the facts ("last 24 hours"): the facts now say "since yesterday" and the check ignores that time phrase. Re-test: test 1 above.
 - While writing the check, `\b` in a regex was turned into a control character by a Python string (no word boundaries, so number words were not caught). Rewritten with a raw string and re-tested.
+
+## Phase 2 · Module 7 (Business Report): full run (2026-12-03 ~15:00 IST)
+
+Workflow `Module 7 · Business Report` (ID `m7BizReportFlow1`): Every day at 09:15 / Every Monday at 09:30 / Run now → Set report period → Get business metrics (SQL) → Build report facts → AI turned on? → AI (Groq): write summary → Check AI summary (or fallback) → Save report → Report is new? → Build email → Send report email (Mailpit) → Slack ping message → Slack: report ping → Log. Already reported → Log: already sent. Error output of either query → Log: DB failure.
+Built by Claude in 3 stages from the tested `code-nodes/module-7-business-report/` files (imported with `n8n import:workflow`); the user reviewed each stage. Tests ran with `n8n execute` and per-run `REPORT_DATE` / `REPORT_TYPE` / `AI_PROVIDER`. Business data reset first (55 orders, 6 returns, 12 support conversations, 5 carts). Mock mode, so every email subject and Slack ping says SIMULATED.
+
+Unit tests: `node --test "tests/module-7/*.test.js"` → 52/52 pass (period 7, facts 12, check 14, email 11, logs 7, SQL comments 1). SQL tests (as `ecommerce_app`, rolled back): `METRICS TESTS OK` (fixed fixtures incl. an order at exactly 00:00 IST and an empty day), `SAVE TESTS OK` (second save of the same period returns `is_new = false`). `SEED CHECK OK`.
+
+| # | Test | Expected | Real output | Result |
+|---|---|---|---|---|
+| 1 | Daily report, 2 Dec 2026, AI on | Row in `reports`, email in Mailpit, Slack ping, log `success`; numbers match independent SQL | Execution 163: report #15, `ai_status generated`, email accepted (`250 Ok`), slack_ok true, log `success`. 10 orders / ₹68,630.00 vs 4 / ₹11,495.00; independent SQL by IST date: 10 / 68630.00 and 4 / 11495.00 | ✅ Pass (after the fix below) |
+| 2 | Weekly report (`REPORT_TYPE=weekly`): 23–29 Nov 2026 | Same as 1, weekly | Execution 168: report #17, subject "Weekly operations report: 23 Nov – 29 Nov 2026 (SIMULATED)", 26 orders / ₹1,68,798.00 / 3 cancelled / 4 support, 2 escalated; independent SQL: 26 / 168798.00 / 3, 4 / 2 | ✅ Pass |
+| 3 | Test 1 again | `skipped_duplicate`, no second email or ping | Execution 166: Save report `{"id": null, "is_new": false}` → Log entry: already sent `skipped_duplicate`; Mailpit count stayed 1; Build email / Slack did not run | ✅ Pass |
+| 4 | Empty period (`REPORT_DATE=2025-01-01`) | Zeros, AOV "–", "No orders in this period", no crash | Execution 171: report #18; every metric 0 / "no change", "Average order value: – (previous –, no change)", "No orders in this period."; log `success` | ✅ Pass |
+| 5 | Incomplete records | Data-quality note in the email | Test 1: "Incomplete records: 1 order without a customer"; test 2: "Incomplete records: 1 refund without an amount" (independent SQL: 1) | ✅ Pass |
+| 6 | AI off (`AI_PROVIDER=none`), 1 Dec 2026 | Groq skipped, "standard text" | Execution 174: AI node did not run; `fallback_ai_disabled`; email "Summary (standard text): Sales were higher than the previous day. Orders were higher…"; report #19, log `success` | ✅ Pass |
+| 7 | AI check | Wrong direction, synonyms, numbers, money, missing out-of-stock rejected | Unit tests `check.test.js` 14/14 pass (e.g. "Sales climbed…" when sales went down → `wrong direction for sales: says up, facts say down`). Live Groq summaries in tests 1, 2, 4 all passed the check | ✅ Pass |
+| 8 | Database failure (SELECT on `orders` revoked from `ecommerce_app` for the run, then granted back) | Log `failed`, no report, no email | Execution 177: Run now → Set report period → Get business metrics → Log entry: DB failure → Log: DB failure; "Business metrics query failed: permission denied for table orders"; Mailpit count unchanged (4); grants afterwards INSERT, SELECT, UPDATE (as before) | ✅ Pass |
+
+Email checked in Mailpit: 4 messages, HTML escapes the store name ("Stride &amp; Sound"), 10 metric rows, plain-text part present. Report IDs skip 16: the duplicate attempt in test 3 used up a sequence number (normal for `ON CONFLICT DO NOTHING`).
+
+### Issues found and fixed
+- **AI text broke out of an SQL comment (first run of test 1, execution 160).** n8n's Postgres node fills in `$1`, `$2` … everywhere in the query text, comments included. `06-save-report.sql` mentioned `$5` (the AI summary) in a comment; the summary contained a line break, so the rest of it became SQL → "Syntax error at line 5 near "Out"". This was also an injection path for AI-written text. Fixed: no `$`-numbers in Module 7 SQL comments, and `tests/module-7/sql-comments.test.js` fails if one comes back. (Module 1's `02-save-customer-and-order.sql` has `$1` in a comment too; its value is compact JSON with no raw line break, so it cannot break out. Left unchanged.)
+- **The same failed run also logged `skipped_duplicate`**: with *Always Output Data* on, the failed Save report sent an empty item down its success output as well as the error output. Fixed: the save query always returns one row `{id, is_new}`, Always Output Data is off, and *Report is new?* checks `is_new`. Log rows 2 (`skipped_duplicate`) and 3 (`failed`) are from that run.
+
+## Phase 2 · Module 7: editor tests by the user (2026-12-03 evening)
+
+The user ran the 9 quick-run tests from `manual test cases/MODULE-7-EDITOR-TESTS.md` in the n8n editor; results checked in `automation_logs`, `reports`, Mailpit and the n8n execution data.
+
+| Test | Ending | Execution · log row | Result |
+|---|---|---|---|
+| T1 Run now | duplicate, manual trigger | 190 · 15: daily 2 Dec, `skipped_duplicate` | ✅ Pass |
+| T2 Every day at 09:15 | daily trigger | 212 · 25: daily 2 Dec, `skipped_duplicate` | ✅ Pass |
+| T3 Every Monday at 09:30 | weekly trigger | 214 · 26: weekly 23 Nov – 29 Nov 2026, `skipped_duplicate` | ✅ Pass |
+| T4 30 Nov | success (daily, real Groq) | 192 · 16: 2 orders, ₹10,097, `generated`, email + Slack, report #26 | ✅ Pass |
+| T5 16–22 Nov | success (weekly) | log 19: `success`, report #29, weekly email in Mailpit | ✅ Pass |
+| T6 AI contradicts the facts | AI fallback (rejected) | 204 · 21: `fallback_failed_validation`, "wrong direction for returns: says up, facts say down" | ✅ Pass |
+| T7 Groq down | AI fallback (AI failed) | 206 · 22: `fallback_ai_error`, "AI call failed: Simulated Groq outage (editor test)" | ✅ Pass |
+| T8 Slack fails | partial | 208 · 23: `partial`, email_sent true, slack_ok false, test report #33 (9 Jan 2030), email in Mailpit | ✅ Pass |
+| T9 Query fails | failed | 210 · 24: `failed`, "Business metrics query failed: invalid input syntax for type timestamp with time zone…", no report, no email | ✅ Pass |
+
+Notes: the first T1–T3 attempt (log rows 12–14) still had an old 27 Nov pin on Set report period, so all three reported 27 Nov; rerun unpinned. Log row 20 (a stray 2 Dec duplicate) was deleted at the user's request.
+
+### Bug found by the user's earlier test 2 and fixed: "returns went up" rejected when returns are new
+- **Symptom (execution 181, 27 Nov):** Groq wrote "…the return requests that have risen from none". The check rejected it, `wrong direction for returns: says up, facts say new`, and the standard text was used. Safe failure (numbers right, report sent), but a correct AI note was wasted.
+- **Cause:** `05-check-ai-summary.js` required the trend word to equal the fact's direction. `new` (none before, some now) never equals `up`, although "went up" is true for it.
+- **Fix:** `new` now also accepts `up`; `down` is still rejected for a `new` metric.
+- **Tests (TDD):** two tests added to `tests/module-7/check.test.js`; the "up for new" test failed first with the exact message above, then passed. All Module 7 unit tests: **54/54 pass**.
+- **Real case replayed:** execution 181's actual Groq note and facts through the fixed code → `generated`, no problems (before: `fallback_failed_validation`).
+- Deployed by exporting the workflow from n8n, replacing only the Check AI summary node's code (n8n code was first confirmed identical to the old file; no pins), and re-importing. Export refreshed in `workflows/modules/module-7-business-report.json`. The workflow was not published, so nothing was unpublished.

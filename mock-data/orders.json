@@ -77,5 +77,443 @@
     "line_items": [{"product_id": 8000000013, "variant_id": 4400000013, "sku": "ACC-WB-013", "title": "Insulated Water Bottle 1L", "quantity": 2, "price": 599.00}],
     "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
     "scenario": "Cancelled (voided) order - a return or refund is ineligible because nothing was paid"
+  },
+  {
+    "shopify_order_id": 5500000101, "order_number": "#1101", "customer_id": 7000000001, "hours_ago": 487,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000009, "variant_id": 4400000009, "sku": "FIT-YM-009", "title": "Yoga Mat (6mm)", "quantity": 1, "price": 899.0}
+    ],
+    "shipping_address": {"name": "Priya Sharma", "address1": "12 MG Road", "city": "Bengaluru", "province": "Karnataka", "zip": "560001", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000102, "order_number": "#1102", "customer_id": 7000000008, "hours_ago": 485,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000004, "variant_id": 4400000004, "sku": "AUD-SM-004", "title": "Studio Monitor Headphones", "quantity": 2, "price": 5499.0},
+      {"product_id": 8000000008, "variant_id": 4400000008, "sku": "FTW-SN-008", "title": "Everyday Sneakers", "quantity": 1, "price": 1999.0}
+    ],
+    "shipping_address": {"name": "Aditya Rao", "address1": "2 FC Road", "city": "Pune", "province": "Maharashtra", "zip": "411004", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000103, "order_number": "#1103", "customer_id": 7000000004, "hours_ago": 434,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000015, "variant_id": 4400000015, "sku": "ACC-SK-015", "title": "Running Socks (3-pack)", "quantity": 1, "price": 449.0},
+      {"product_id": 8000000008, "variant_id": 4400000008, "sku": "FTW-SN-008", "title": "Everyday Sneakers", "quantity": 1, "price": 1999.0}
+    ],
+    "shipping_address": {"name": "Rohan Gupta", "address1": "9 Park Street", "city": "Kolkata", "province": "West Bengal", "zip": "700016", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000104, "order_number": "#1104", "customer_id": 7000000002, "hours_ago": 387,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000012, "variant_id": 4400000012, "sku": "FIT-SW-012", "title": "Fitness Smartwatch", "quantity": 1, "price": 7499.0}
+    ],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000105, "order_number": "#1105", "customer_id": 7000000008, "hours_ago": 317,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000005, "variant_id": 4400000005, "sku": "FTW-RS-005", "title": "Stride Lite Running Shoes", "quantity": 2, "price": 2499.0},
+      {"product_id": 8000000009, "variant_id": 4400000009, "sku": "FIT-YM-009", "title": "Yoga Mat (6mm)", "quantity": 1, "price": 899.0}
+    ],
+    "shipping_address": {"name": "Aditya Rao", "address1": "2 FC Road", "city": "Pune", "province": "Maharashtra", "zip": "411004", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000106, "order_number": "#1106", "customer_id": 7000000002, "hours_ago": 314,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000010, "variant_id": 4400000010, "sku": "FIT-DB-010", "title": "Adjustable Dumbbell Set", "quantity": 1, "price": 6999.0}
+    ],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000107, "order_number": "#1107", "customer_id": 7000000008, "hours_ago": 313,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000007, "variant_id": 4400000007, "sku": "FTW-TR-007", "title": "Trail Running Shoes", "quantity": 1, "price": 3799.0},
+      {"product_id": 8000000003, "variant_id": 4400000003, "sku": "AUD-SP-003", "title": "Portable Bluetooth Speaker", "quantity": 1, "price": 1799.0}
+    ],
+    "shipping_address": {"name": "Aditya Rao", "address1": "2 FC Road", "city": "Pune", "province": "Maharashtra", "zip": "411004", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000108, "order_number": "#1108", "customer_id": 7000000006, "hours_ago": 309,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000001, "variant_id": 4400000001, "sku": "AUD-WH-001", "title": "AuraSound Wireless Headphones", "quantity": 1, "price": 3999.0},
+      {"product_id": 8000000011, "variant_id": 4400000011, "sku": "FIT-RB-011", "title": "Resistance Bands Set", "quantity": 1, "price": 699.0}
+    ],
+    "shipping_address": {"name": "Vikram Singh", "address1": "7 Civil Lines", "city": "Jaipur", "province": "Rajasthan", "zip": "302006", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000109, "order_number": "#1109", "customer_id": 7000000005, "hours_ago": 278,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000006, "variant_id": 4400000006, "sku": "FTW-RS-006", "title": "Stride Max Cushion Running Shoes", "quantity": 2, "price": 4299.0},
+      {"product_id": 8000000010, "variant_id": 4400000010, "sku": "FIT-DB-010", "title": "Adjustable Dumbbell Set", "quantity": 1, "price": 6999.0},
+      {"product_id": 8000000008, "variant_id": 4400000008, "sku": "FTW-SN-008", "title": "Everyday Sneakers", "quantity": 1, "price": 1999.0}
+    ],
+    "shipping_address": {"name": "Kavya Reddy", "address1": "33 Jubilee Hills", "city": "Hyderabad", "province": "Telangana", "zip": "500033", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000110, "order_number": "#1110", "customer_id": 7000000005, "hours_ago": 249,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000012, "variant_id": 4400000012, "sku": "FIT-SW-012", "title": "Fitness Smartwatch", "quantity": 1, "price": 7499.0},
+      {"product_id": 8000000011, "variant_id": 4400000011, "sku": "FIT-RB-011", "title": "Resistance Bands Set", "quantity": 1, "price": 699.0}
+    ],
+    "shipping_address": {"name": "Kavya Reddy", "address1": "33 Jubilee Hills", "city": "Hyderabad", "province": "Telangana", "zip": "500033", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000111, "order_number": "#1111", "customer_id": 7000000001, "hours_ago": 245,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000010, "variant_id": 4400000010, "sku": "FIT-DB-010", "title": "Adjustable Dumbbell Set", "quantity": 1, "price": 6999.0},
+      {"product_id": 8000000011, "variant_id": 4400000011, "sku": "FIT-RB-011", "title": "Resistance Bands Set", "quantity": 2, "price": 699.0},
+      {"product_id": 8000000008, "variant_id": 4400000008, "sku": "FTW-SN-008", "title": "Everyday Sneakers", "quantity": 1, "price": 1999.0}
+    ],
+    "shipping_address": {"name": "Priya Sharma", "address1": "12 MG Road", "city": "Bengaluru", "province": "Karnataka", "zip": "560001", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000112, "order_number": "#1112", "customer_id": 7000000001, "hours_ago": 227,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000006, "variant_id": 4400000006, "sku": "FTW-RS-006", "title": "Stride Max Cushion Running Shoes", "quantity": 1, "price": 4299.0},
+      {"product_id": 8000000003, "variant_id": 4400000003, "sku": "AUD-SP-003", "title": "Portable Bluetooth Speaker", "quantity": 2, "price": 1799.0}
+    ],
+    "shipping_address": {"name": "Priya Sharma", "address1": "12 MG Road", "city": "Bengaluru", "province": "Karnataka", "zip": "560001", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000113, "order_number": "#1113", "customer_id": 7000000003, "hours_ago": 217,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000013, "variant_id": 4400000013, "sku": "ACC-WB-013", "title": "Insulated Water Bottle 1L", "quantity": 1, "price": 599.0}
+    ],
+    "shipping_address": {"name": "Ananya Iyer", "address1": "21 Anna Salai", "city": "Chennai", "province": "Tamil Nadu", "zip": "600002", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000114, "order_number": "#1114", "customer_id": 7000000008, "hours_ago": 207,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000004, "variant_id": 4400000004, "sku": "AUD-SM-004", "title": "Studio Monitor Headphones", "quantity": 2, "price": 5499.0},
+      {"product_id": 8000000007, "variant_id": 4400000007, "sku": "FTW-TR-007", "title": "Trail Running Shoes", "quantity": 1, "price": 3799.0},
+      {"product_id": 8000000014, "variant_id": 4400000014, "sku": "ACC-BP-014", "title": "Sports Backpack 25L", "quantity": 1, "price": 1499.0}
+    ],
+    "shipping_address": {"name": "Aditya Rao", "address1": "2 FC Road", "city": "Pune", "province": "Maharashtra", "zip": "411004", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000115, "order_number": "#1115", "customer_id": 7000000005, "hours_ago": 205,
+    "financial_status": "refunded", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000009, "variant_id": 4400000009, "sku": "FIT-YM-009", "title": "Yoga Mat (6mm)", "quantity": 1, "price": 899.0},
+      {"product_id": 8000000005, "variant_id": 4400000005, "sku": "FTW-RS-005", "title": "Stride Lite Running Shoes", "quantity": 2, "price": 2499.0}
+    ],
+    "shipping_address": {"name": "Kavya Reddy", "address1": "33 Jubilee Hills", "city": "Hyderabad", "province": "Telangana", "zip": "500033", "country": "India"},
+    "scenario": "Refunded order (excluded from sales)"
+  },
+  {
+    "shopify_order_id": 5500000116, "order_number": "#1116", "customer_id": 7000000002, "hours_ago": 201,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000007, "variant_id": 4400000007, "sku": "FTW-TR-007", "title": "Trail Running Shoes", "quantity": 2, "price": 3799.0},
+      {"product_id": 8000000006, "variant_id": 4400000006, "sku": "FTW-RS-006", "title": "Stride Max Cushion Running Shoes", "quantity": 1, "price": 4299.0},
+      {"product_id": 8000000011, "variant_id": 4400000011, "sku": "FIT-RB-011", "title": "Resistance Bands Set", "quantity": 1, "price": 699.0}
+    ],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000117, "order_number": "#1117", "customer_id": 7000000004, "hours_ago": 197,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000003, "variant_id": 4400000003, "sku": "AUD-SP-003", "title": "Portable Bluetooth Speaker", "quantity": 1, "price": 1799.0}
+    ],
+    "shipping_address": {"name": "Rohan Gupta", "address1": "9 Park Street", "city": "Kolkata", "province": "West Bengal", "zip": "700016", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000118, "order_number": "#1118", "customer_id": 7000000005, "hours_ago": 183,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000008, "variant_id": 4400000008, "sku": "FTW-SN-008", "title": "Everyday Sneakers", "quantity": 1, "price": 1999.0}
+    ],
+    "shipping_address": {"name": "Kavya Reddy", "address1": "33 Jubilee Hills", "city": "Hyderabad", "province": "Telangana", "zip": "500033", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000119, "order_number": "#1119", "customer_id": 7000000007, "hours_ago": 182,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000001, "variant_id": 4400000001, "sku": "AUD-WH-001", "title": "AuraSound Wireless Headphones", "quantity": 1, "price": 3999.0}
+    ],
+    "shipping_address": {"name": "Neha Kapoor", "address1": "15 Sector 17", "city": "Chandigarh", "province": "Chandigarh", "zip": "160017", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000120, "order_number": "#1120", "customer_id": 7000000001, "hours_ago": 163,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000006, "variant_id": 4400000006, "sku": "FTW-RS-006", "title": "Stride Max Cushion Running Shoes", "quantity": 1, "price": 4299.0},
+      {"product_id": 8000000010, "variant_id": 4400000010, "sku": "FIT-DB-010", "title": "Adjustable Dumbbell Set", "quantity": 1, "price": 6999.0}
+    ],
+    "shipping_address": {"name": "Priya Sharma", "address1": "12 MG Road", "city": "Bengaluru", "province": "Karnataka", "zip": "560001", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000121, "order_number": "#1121", "customer_id": 7000000007, "hours_ago": 152,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000015, "variant_id": 4400000015, "sku": "ACC-SK-015", "title": "Running Socks (3-pack)", "quantity": 2, "price": 449.0},
+      {"product_id": 8000000014, "variant_id": 4400000014, "sku": "ACC-BP-014", "title": "Sports Backpack 25L", "quantity": 2, "price": 1499.0}
+    ],
+    "shipping_address": {"name": "Neha Kapoor", "address1": "15 Sector 17", "city": "Chandigarh", "province": "Chandigarh", "zip": "160017", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000122, "order_number": "#1122", "customer_id": 7000000004, "hours_ago": 146,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000002, "variant_id": 4400000002, "sku": "AUD-EB-002", "title": "Bluetooth Earbuds Pro", "quantity": 2, "price": 2499.0},
+      {"product_id": 8000000008, "variant_id": 4400000008, "sku": "FTW-SN-008", "title": "Everyday Sneakers", "quantity": 1, "price": 1999.0}
+    ],
+    "shipping_address": {"name": "Rohan Gupta", "address1": "9 Park Street", "city": "Kolkata", "province": "West Bengal", "zip": "700016", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000123, "order_number": "#1123", "customer_id": 7000000003, "hours_ago": 144,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000004, "variant_id": 4400000004, "sku": "AUD-SM-004", "title": "Studio Monitor Headphones", "quantity": 2, "price": 5499.0}
+    ],
+    "shipping_address": {"name": "Ananya Iyer", "address1": "21 Anna Salai", "city": "Chennai", "province": "Tamil Nadu", "zip": "600002", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000124, "order_number": "#1124", "customer_id": 7000000002, "hours_ago": 140,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000006, "variant_id": 4400000006, "sku": "FTW-RS-006", "title": "Stride Max Cushion Running Shoes", "quantity": 1, "price": 4299.0}
+    ],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000125, "order_number": "#1125", "customer_id": 7000000002, "hours_ago": 132,
+    "financial_status": "voided", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000010, "variant_id": 4400000010, "sku": "FIT-DB-010", "title": "Adjustable Dumbbell Set", "quantity": 1, "price": 6999.0}
+    ],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Voided order (excluded from sales)"
+  },
+  {
+    "shopify_order_id": 5500000126, "order_number": "#1126", "customer_id": 7000000002, "hours_ago": 114,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000010, "variant_id": 4400000010, "sku": "FIT-DB-010", "title": "Adjustable Dumbbell Set", "quantity": 1, "price": 6999.0}
+    ],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000127, "order_number": "#1127", "customer_id": 7000000003, "hours_ago": 111,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000010, "variant_id": 4400000010, "sku": "FIT-DB-010", "title": "Adjustable Dumbbell Set", "quantity": 2, "price": 6999.0}
+    ],
+    "shipping_address": {"name": "Ananya Iyer", "address1": "21 Anna Salai", "city": "Chennai", "province": "Tamil Nadu", "zip": "600002", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000128, "order_number": "#1128", "customer_id": 7000000002, "hours_ago": 110,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000005, "variant_id": 4400000005, "sku": "FTW-RS-005", "title": "Stride Lite Running Shoes", "quantity": 1, "price": 2499.0},
+      {"product_id": 8000000006, "variant_id": 4400000006, "sku": "FTW-RS-006", "title": "Stride Max Cushion Running Shoes", "quantity": 2, "price": 4299.0},
+      {"product_id": 8000000010, "variant_id": 4400000010, "sku": "FIT-DB-010", "title": "Adjustable Dumbbell Set", "quantity": 1, "price": 6999.0}
+    ],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000129, "order_number": "#1129", "customer_id": 7000000002, "hours_ago": 104,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000008, "variant_id": 4400000008, "sku": "FTW-SN-008", "title": "Everyday Sneakers", "quantity": 2, "price": 1999.0},
+      {"product_id": 8000000015, "variant_id": 4400000015, "sku": "ACC-SK-015", "title": "Running Socks (3-pack)", "quantity": 1, "price": 449.0}
+    ],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000130, "order_number": "#1130", "customer_id": 7000000005, "hours_ago": 96,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000002, "variant_id": 4400000002, "sku": "AUD-EB-002", "title": "Bluetooth Earbuds Pro", "quantity": 1, "price": 2499.0}
+    ],
+    "shipping_address": {"name": "Kavya Reddy", "address1": "33 Jubilee Hills", "city": "Hyderabad", "province": "Telangana", "zip": "500033", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000131, "order_number": "#1131", "customer_id": 7000000004, "hours_ago": 85,
+    "financial_status": "paid", "fulfillment_status": "fulfilled",
+    "line_items": [
+      {"product_id": 8000000014, "variant_id": 4400000014, "sku": "ACC-BP-014", "title": "Sports Backpack 25L", "quantity": 1, "price": 1499.0},
+      {"product_id": 8000000012, "variant_id": 4400000012, "sku": "FIT-SW-012", "title": "Fitness Smartwatch", "quantity": 1, "price": 7499.0}
+    ],
+    "shipping_address": {"name": "Rohan Gupta", "address1": "9 Park Street", "city": "Kolkata", "province": "West Bengal", "zip": "700016", "country": "India"},
+    "scenario": "Delivered order (report history)"
+  },
+  {
+    "shopify_order_id": 5500000132, "order_number": "#1132", "customer_id": 7000000002, "hours_ago": 64,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000006, "variant_id": 4400000006, "sku": "FTW-RS-006", "title": "Stride Max Cushion Running Shoes", "quantity": 1, "price": 4299.0},
+      {"product_id": 8000000003, "variant_id": 4400000003, "sku": "AUD-SP-003", "title": "Portable Bluetooth Speaker", "quantity": 1, "price": 1799.0}
+    ],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Paid, not yet shipped (report: pending fulfilment)"
+  },
+  {
+    "shopify_order_id": 5500000133, "order_number": "#1133", "customer_id": 7000000004, "hours_ago": 60,
+    "financial_status": "refunded", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000014, "variant_id": 4400000014, "sku": "ACC-BP-014", "title": "Sports Backpack 25L", "quantity": 1, "price": 1499.0},
+      {"product_id": 8000000005, "variant_id": 4400000005, "sku": "FTW-RS-005", "title": "Stride Lite Running Shoes", "quantity": 1, "price": 2499.0},
+      {"product_id": 8000000009, "variant_id": 4400000009, "sku": "FIT-YM-009", "title": "Yoga Mat (6mm)", "quantity": 1, "price": 899.0}
+    ],
+    "shipping_address": {"name": "Rohan Gupta", "address1": "9 Park Street", "city": "Kolkata", "province": "West Bengal", "zip": "700016", "country": "India"},
+    "scenario": "Refunded order (excluded from sales)"
+  },
+  {
+    "shopify_order_id": 5500000134, "order_number": "#1134", "customer_id": 7000000004, "hours_ago": 57,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000009, "variant_id": 4400000009, "sku": "FIT-YM-009", "title": "Yoga Mat (6mm)", "quantity": 1, "price": 899.0},
+      {"product_id": 8000000013, "variant_id": 4400000013, "sku": "ACC-WB-013", "title": "Insulated Water Bottle 1L", "quantity": 1, "price": 599.0}
+    ],
+    "shipping_address": {"name": "Rohan Gupta", "address1": "9 Park Street", "city": "Kolkata", "province": "West Bengal", "zip": "700016", "country": "India"},
+    "scenario": "Paid, not yet shipped (report: pending fulfilment)"
+  },
+  {
+    "shopify_order_id": 5500000135, "order_number": "#1135", "customer_id": 7000000004, "hours_ago": 41,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000014, "variant_id": 4400000014, "sku": "ACC-BP-014", "title": "Sports Backpack 25L", "quantity": 2, "price": 1499.0}
+    ],
+    "shipping_address": {"name": "Rohan Gupta", "address1": "9 Park Street", "city": "Kolkata", "province": "West Bengal", "zip": "700016", "country": "India"},
+    "scenario": "Paid, not yet shipped (report: pending fulfilment)"
+  },
+  {
+    "shopify_order_id": 5500000136, "order_number": "#1136", "customer_id": null, "hours_ago": 34,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000009, "variant_id": 4400000009, "sku": "FIT-YM-009", "title": "Yoga Mat (6mm)", "quantity": 2, "price": 899.0}
+    ],
+    "shipping_address": {"name": "Guest Shopper", "address1": "21 Residency Road", "city": "Bengaluru", "province": "Karnataka", "zip": "560025", "country": "India"},
+    "scenario": "Guest checkout with no customer record (report: data-quality case)"
+  },
+  {
+    "shopify_order_id": 5500000137, "order_number": "#1137", "customer_id": 7000000001, "hours_ago": 27,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000012, "variant_id": 4400000012, "sku": "FIT-SW-012", "title": "Fitness Smartwatch", "quantity": 1, "price": 7499.0}
+    ],
+    "shipping_address": {"name": "Priya Sharma", "address1": "12 MG Road", "city": "Bengaluru", "province": "Karnataka", "zip": "560001", "country": "India"},
+    "scenario": "Paid, not yet shipped (report: pending fulfilment)"
+  },
+  {
+    "shopify_order_id": 5500000138, "order_number": "#1138", "customer_id": 7000000004, "hours_ago": 26,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000008, "variant_id": 4400000008, "sku": "FTW-SN-008", "title": "Everyday Sneakers", "quantity": 1, "price": 1999.0}
+    ],
+    "shipping_address": {"name": "Rohan Gupta", "address1": "9 Park Street", "city": "Kolkata", "province": "West Bengal", "zip": "700016", "country": "India"},
+    "scenario": "Paid, not yet shipped (report: pending fulfilment)"
+  },
+  {
+    "shopify_order_id": 5500000139, "order_number": "#1139", "customer_id": 7000000004, "hours_ago": 25,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000010, "variant_id": 4400000010, "sku": "FIT-DB-010", "title": "Adjustable Dumbbell Set", "quantity": 1, "price": 6999.0},
+      {"product_id": 8000000006, "variant_id": 4400000006, "sku": "FTW-RS-006", "title": "Stride Max Cushion Running Shoes", "quantity": 1, "price": 4299.0},
+      {"product_id": 8000000008, "variant_id": 4400000008, "sku": "FTW-SN-008", "title": "Everyday Sneakers", "quantity": 1, "price": 1999.0}
+    ],
+    "shipping_address": {"name": "Rohan Gupta", "address1": "9 Park Street", "city": "Kolkata", "province": "West Bengal", "zip": "700016", "country": "India"},
+    "scenario": "Paid, not yet shipped (report: pending fulfilment)"
+  },
+  {
+    "shopify_order_id": 5500000140, "order_number": "#1140", "customer_id": 7000000004, "hours_ago": 21,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000004, "variant_id": 4400000004, "sku": "AUD-SM-004", "title": "Studio Monitor Headphones", "quantity": 2, "price": 5499.0}
+    ],
+    "shipping_address": {"name": "Rohan Gupta", "address1": "9 Park Street", "city": "Kolkata", "province": "West Bengal", "zip": "700016", "country": "India"},
+    "scenario": "Paid, not yet shipped (report: pending fulfilment)"
+  },
+  {
+    "shopify_order_id": 5500000141, "order_number": "#1141", "customer_id": 7000000001, "hours_ago": 20,
+    "financial_status": "pending", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000004, "variant_id": 4400000004, "sku": "AUD-SM-004", "title": "Studio Monitor Headphones", "quantity": 2, "price": 5499.0}
+    ],
+    "shipping_address": {"name": "Priya Sharma", "address1": "12 MG Road", "city": "Bengaluru", "province": "Karnataka", "zip": "560001", "country": "India"},
+    "scenario": "Awaiting payment (report: pending order)"
+  },
+  {
+    "shopify_order_id": 5500000142, "order_number": "#1142", "customer_id": 7000000002, "hours_ago": 18,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000015, "variant_id": 4400000015, "sku": "ACC-SK-015", "title": "Running Socks (3-pack)", "quantity": 1, "price": 449.0},
+      {"product_id": 8000000011, "variant_id": 4400000011, "sku": "FIT-RB-011", "title": "Resistance Bands Set", "quantity": 1, "price": 699.0}
+    ],
+    "shipping_address": {"name": "Arjun Mehta", "address1": "4 Linking Road", "city": "Mumbai", "province": "Maharashtra", "zip": "400050", "country": "India"},
+    "scenario": "Paid, not yet shipped (report: pending fulfilment)"
+  },
+  {
+    "shopify_order_id": 5500000143, "order_number": "#1143", "customer_id": 7000000003, "hours_ago": 17,
+    "financial_status": "pending", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000013, "variant_id": 4400000013, "sku": "ACC-WB-013", "title": "Insulated Water Bottle 1L", "quantity": 1, "price": 599.0},
+      {"product_id": 8000000012, "variant_id": 4400000012, "sku": "FIT-SW-012", "title": "Fitness Smartwatch", "quantity": 2, "price": 7499.0}
+    ],
+    "shipping_address": {"name": "Ananya Iyer", "address1": "21 Anna Salai", "city": "Chennai", "province": "Tamil Nadu", "zip": "600002", "country": "India"},
+    "scenario": "Awaiting payment (report: pending order)"
+  },
+  {
+    "shopify_order_id": 5500000144, "order_number": "#1144", "customer_id": 7000000007, "hours_ago": 15,
+    "financial_status": "paid", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000013, "variant_id": 4400000013, "sku": "ACC-WB-013", "title": "Insulated Water Bottle 1L", "quantity": 1, "price": 599.0},
+      {"product_id": 8000000011, "variant_id": 4400000011, "sku": "FIT-RB-011", "title": "Resistance Bands Set", "quantity": 1, "price": 699.0}
+    ],
+    "shipping_address": {"name": "Neha Kapoor", "address1": "15 Sector 17", "city": "Chandigarh", "province": "Chandigarh", "zip": "160017", "country": "India"},
+    "scenario": "Paid, not yet shipped (report: pending fulfilment)"
+  },
+  {
+    "shopify_order_id": 5500000145, "order_number": "#1145", "customer_id": 7000000003, "hours_ago": 12,
+    "financial_status": "pending", "fulfillment_status": null,
+    "line_items": [
+      {"product_id": 8000000007, "variant_id": 4400000007, "sku": "FTW-TR-007", "title": "Trail Running Shoes", "quantity": 1, "price": 3799.0},
+      {"product_id": 8000000012, "variant_id": 4400000012, "sku": "FIT-SW-012", "title": "Fitness Smartwatch", "quantity": 1, "price": 7499.0}
+    ],
+    "shipping_address": {"name": "Ananya Iyer", "address1": "21 Anna Salai", "city": "Chennai", "province": "Tamil Nadu", "zip": "600002", "country": "India"},
+    "scenario": "Awaiting payment (report: pending order)"
   }
 ]

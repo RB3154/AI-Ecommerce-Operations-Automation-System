@@ -66,6 +66,32 @@ Starts from **Every day at 09:00** (Schedule Trigger) or **Run now (manual test)
 | `report-sent.js` | Log entry: report sent | Slack: daily report |
 | `db-failure.js` | Log entry: DB failure | Error output of Get inventory snapshot |
 
+## module-7-business-report/ (workflow: "Module 7 · Business Report")
+
+Starts from **Every day at 09:15** (daily report on yesterday), **Every Monday at 09:30** (weekly report on last Monday to Sunday) or **Run now (manual test)**. Tests are in `tests/module-7/` (`node --test "tests/module-7/*.test.js"` and `bash tests/module-7/run-sql-test.sh …`).
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-set-report-period.js` | Set report period | Code | Daily or weekly, and the period plus the one before it, in India time |
+| `02-get-business-metrics.sql` | Get business metrics | Postgres | Every number in the report, for this period and the previous one, plus stock, incomplete records, store and owner email |
+| `03-build-report-facts.js` | Build report facts | Code | Up / down / same / new for each metric, and the facts the AI may read |
+| `04-ai-summary-prompts.md` | AI (Groq): write summary | Basic LLM Chain | Prompt and system message: 2 to 4 sentences, words only, trends in the right direction |
+| `05-check-ai-summary.js` | Check AI summary (or fallback) | Code | Rejects AI text with numbers, money, a missing out-of-stock product or a trend in the wrong direction; writes a plain summary instead |
+| `06-save-report.sql` | Save report | Postgres | Saves the report before sending; returns `is_new = false` when the period was already reported |
+| `07-build-email.js` | Build email | Code | The owner's email (HTML + text, every value escaped) and the one-line Slack ping |
+
+Not in a file: **AI turned on?** (If), **Report is new?** (If on `is_new`), **Send report email** (Send Email, Mailpit SMTP), **Slack ping message** (Edit Fields: `text` = the ping), the Execute Sub-workflow nodes.
+
+Never write a dollar sign followed by a number inside these SQL comments: n8n fills in query parameters everywhere, comments included.
+
+`log-entries/`:
+
+| File | n8n node | Runs after |
+|---|---|---|
+| `report-sent.js` | Log entry: report sent | Slack: report ping (`success`, or `partial` if the email or Slack failed) |
+| `already-sent.js` | Log entry: already sent | The false output of Report is new? (`skipped_duplicate`) |
+| `db-failure.js` | Log entry: DB failure | Error output of Get business metrics or Save report (`failed`) |
+
 ## sub-shopify-webhook-guard/ (workflow: "SUB · Shopify Webhook Guard")
 
 | File | n8n node | Node type | What it does |

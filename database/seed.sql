@@ -9,6 +9,8 @@
 \set products_json  `cat /mock-data/products.json`
 \set orders_json    `cat /mock-data/orders.json`
 \set checkouts_json `cat /mock-data/abandoned-checkouts.json`
+\set returns_json   `cat /mock-data/return-requests.json`
+\set support_json   `cat /mock-data/support-history.json`
 
 BEGIN;
 
@@ -17,7 +19,9 @@ INSERT INTO seed_input VALUES
   ('customers',           :'customers_json'),
   ('products',            :'products_json'),
   ('orders',              :'orders_json'),
-  ('abandoned-checkouts', :'checkouts_json');
+  ('abandoned-checkouts', :'checkouts_json'),
+  ('return-requests',     :'returns_json'),
+  ('support-history',     :'support_json');
 
 -- ---------------------------------------------------------------- settings
 INSERT INTO settings (key, value, description) VALUES
@@ -34,7 +38,9 @@ INSERT INTO settings (key, value, description) VALUES
   ('refund_policy', '{"auto_refund": false, "requires_human_approval": true}',
    'Refunds are never issued automatically'),
   ('order_rules', '{"high_value_threshold": 10000}',
-   'Orders at or above this total are flagged as high value in Slack (Module 1)');
+   'Orders at or above this total are flagged as high value in Slack (Module 1)'),
+  ('reporting', '{"owner_email": "owner@mock-store.local"}',
+   'Who receives the daily and weekly business report (Module 7)');
 
 -- --------------------------------------------------------------- customers
 INSERT INTO customers (shopify_customer_id, name, email, phone, is_simulated)
@@ -80,7 +86,8 @@ FROM jsonb_to_recordset((SELECT data FROM seed_input WHERE name = 'orders'))
      AS o(shopify_order_id BIGINT, order_number TEXT, customer_id BIGINT, hours_ago INT,
           financial_status TEXT, fulfillment_status TEXT, line_items JSONB,
           shipping_address JSONB, scenario TEXT)
-JOIN customers c ON c.shopify_customer_id = o.customer_id;
+-- LEFT JOIN: a guest order (customer_id null) is kept, with no customer
+LEFT JOIN customers c ON c.shopify_customer_id = o.customer_id;
 
 -- --------------------------------------------------------- abandoned carts
 INSERT INTO abandoned_carts (checkout_id, customer_id, cart_value, currency, cart_items, recovery_url,
@@ -113,6 +120,35 @@ FROM jsonb_to_recordset((SELECT data FROM seed_input WHERE name = 'abandoned-che
 JOIN customers c ON c.shopify_customer_id = a.customer_id
 CROSS JOIN (SELECT value FROM settings WHERE key = 'abandoned_cart') cfg;
 
+-- --------------------------------------------------------- return requests
+-- order, customer and product are looked up from the seeded rows; refund_amount may be null on purpose
+INSERT INTO return_requests (request_reference, order_id, customer_id, product_id, return_reason,
+                             reason_category, requested_resolution, additional_info, eligibility_status,
+                             approval_status, refund_status, refund_amount, is_simulated, created_at, updated_at)
+SELECT r.request_reference, o.id, o.customer_id, p.id, r.return_reason,
+       r.reason_category, r.requested_resolution, r.scenario, r.eligibility_status,
+       r.approval_status, r.refund_status, r.refund_amount, true,
+       now() - make_interval(hours => r.hours_ago),
+       now() - make_interval(hours => r.hours_ago)
+FROM jsonb_to_recordset((SELECT data FROM seed_input WHERE name = 'return-requests'))
+     AS r(request_reference TEXT, shopify_order_id BIGINT, sku TEXT, return_reason TEXT, reason_category TEXT,
+          requested_resolution TEXT, eligibility_status TEXT, approval_status TEXT, refund_status TEXT,
+          refund_amount NUMERIC, hours_ago INT, scenario TEXT)
+JOIN orders o   ON o.shopify_order_id = r.shopify_order_id
+JOIN products p ON p.sku = r.sku;
+
+-- ---------------------------------------------------- support history
+-- past support conversations, so the report has support numbers before Phase 3 exists
+INSERT INTO support_conversations (session_id, customer_id, channel, customer_message, detected_intent,
+                                   conversation_status, escalation_reason, context, created_at)
+SELECT h.session_id, c.id, h.channel, h.customer_message, h.detected_intent,
+       h.conversation_status, h.escalation_reason, '{"is_simulated": true}'::jsonb,
+       now() - make_interval(hours => h.hours_ago)
+FROM jsonb_to_recordset((SELECT data FROM seed_input WHERE name = 'support-history'))
+     AS h(session_id TEXT, customer_id BIGINT, channel TEXT, customer_message TEXT, detected_intent TEXT,
+          conversation_status TEXT, escalation_reason TEXT, hours_ago INT)
+LEFT JOIN customers c ON c.shopify_customer_id = h.customer_id;
+
 -- ------------------------------------------- initial inventory snapshot
 INSERT INTO inventory_logs (product_id, previous_quantity, current_quantity, inventory_status,
                             threshold_used, source)
@@ -135,6 +171,8 @@ BEGIN
              WHEN 'products'            THEN (SELECT count(*) FROM products)
              WHEN 'orders'              THEN (SELECT count(*) FROM orders)
              WHEN 'abandoned-checkouts' THEN (SELECT count(*) FROM abandoned_carts)
+             WHEN 'return-requests'     THEN (SELECT count(*) FROM return_requests)
+             WHEN 'support-history'     THEN (SELECT count(*) FROM support_conversations)
            END AS loaded
     FROM seed_input s
   LOOP
