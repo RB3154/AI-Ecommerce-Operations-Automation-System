@@ -264,6 +264,18 @@ CREATE TABLE reports (
   CHECK (period_end > period_start)
 );
 
+-- Approved knowledge for the support assistant (Module 2): store policies and FAQ.
+-- Source of truth: ai/knowledge-base/*.md -> scripts/build-knowledge-json.js -> mock-data/knowledge-documents.json.
+-- Workflow 2a turns these (plus product descriptions) into vectors in the Qdrant collection support_kb.
+CREATE TABLE knowledge_documents (
+  id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  slug        TEXT NOT NULL UNIQUE CHECK (slug ~ '^[a-z]+(-[a-z]+)*$'),
+  category    TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  content     TEXT NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- -----------------------------------------------------------------------------
 -- Stock-status rule: ONE definition used by seed data, workflows and reports.
 -- qty <= 0 -> out_of_stock, qty <= threshold -> low_stock, otherwise in_stock
@@ -302,5 +314,6 @@ CREATE TRIGGER products_updated_at        BEFORE UPDATE ON products        FOR E
 CREATE TRIGGER orders_updated_at          BEFORE UPDATE ON orders          FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER return_requests_updated_at BEFORE UPDATE ON return_requests FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER abandoned_carts_updated_at BEFORE UPDATE ON abandoned_carts FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER knowledge_documents_updated_at BEFORE UPDATE ON knowledge_documents FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 COMMIT;

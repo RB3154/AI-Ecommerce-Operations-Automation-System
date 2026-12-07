@@ -1,0 +1,592 @@
+[
+  {
+    "updatedAt": "2026-12-07T09:30:46.985Z",
+    "createdAt": "2026-12-04T06:26:21.020Z",
+    "id": "m2aKnowledgeBas1",
+    "name": "Module 2a · Build Knowledge Base",
+    "description": null,
+    "active": false,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {},
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "9d27d2d5-85a4-5558-b860-d5b39e0f19cf",
+        "name": "Rebuild knowledge base"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "-- Module 2a · Build Knowledge Base\n-- n8n node: \"Get knowledge sources\" (Postgres, Execute Query, no parameters)\n-- One row per source for \"Build chunks\":\n--   kind = policy:  slug, category, title, content          (from knowledge_documents)\n--   kind = product: shopify_product_id, title, category, description, specs, tags (active products only)\n-- Price and stock are deliberately NOT selected: they change all the time and are read live at question time.\nSELECT json_build_object(\n         'kind', 'policy', 'slug', slug, 'category', category, 'title', title, 'content', content\n       ) AS source\nFROM knowledge_documents\nUNION ALL\nSELECT json_build_object(\n         'kind', 'product', 'shopify_product_id', shopify_product_id, 'title', title, 'category', category,\n         'description', description,\n         'specs', COALESCE(product_data -> 'specs', '{}'::jsonb),\n         'tags',  COALESCE(product_data -> 'tags', '[]'::jsonb)\n       )\nFROM products\nWHERE status = 'active';\n",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.8,
+        "position": [
+          240,
+          0
+        ],
+        "id": "1d223197-789b-54db-9b9e-7f93a8549189",
+        "name": "Get knowledge sources",
+        "credentials": {
+          "postgres": {
+            "id": "FSAEUXbCbVPIHYm1",
+            "name": "Ecommerce DB"
+          }
+        },
+        "retryOnFail": true,
+        "waitBetweenTries": 2000,
+        "onError": "continueErrorOutput"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Module 2a · Build Knowledge Base\n// n8n node: \"Build chunks\" (Code node, Mode: Run Once for All Items)\n// Input: one item per source from \"Get knowledge sources\" (kind = policy | product).\n// Output: one item per chunk: { text, source_type, slug, product_id, title, chunk_id }.\n//   - a policy becomes one chunk per \"## \" section, headed \"<Doc title> · <Section>\"\n//   - a product becomes one chunk: title, category, description, specs, tags\n// Price and stock are never put in a chunk: they change, and the assistant reads them live from Postgres.\n\nconst out = [];\n\nfor (const { json } of $input.all()) {\n  const s = json.source || json;              // the Postgres node returns each row as { source: {...} }\n  if (s.kind === 'policy') {\n    const sections = String(s.content || '').split(/^## /m).slice(1);\n    let n = 0;\n    for (const section of sections) {\n      const [heading, ...rest] = section.split('\\n');\n      const body = rest.join('\\n').trim();\n      if (!body) continue;                    // a heading with no text adds nothing searchable\n      n += 1;\n      out.push({ json: {\n        text: `${s.title} · ${heading.trim()}\\n${body}`,\n        source_type: 'policy', slug: s.slug, product_id: null, title: s.title,\n        chunk_id: `policy:${s.slug}:${n}`,\n      } });\n    }\n  } else if (s.kind === 'product') {\n    const specs = Object.entries(s.specs || {})\n      .map(([k, v]) => `- ${k.replace(/_/g, ' ')}: ${Array.isArray(v) ? v.join(', ') : v}`);\n    const lines = [`${s.title} (${s.category})`, s.description || ''];\n    if (specs.length) lines.push('Specifications:', ...specs);\n    if ((s.tags || []).length) lines.push(`Tags: ${s.tags.join(', ')}`);\n    out.push({ json: {\n      text: lines.filter(Boolean).join('\\n'),\n      source_type: 'product', slug: null, product_id: s.shopify_product_id, title: s.title,\n      chunk_id: `product:${s.shopify_product_id}`,\n    } });\n  }\n}\n\nreturn out;\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          480,
+          0
+        ],
+        "id": "94c24414-c454-5ea8-a7a5-cf45884e0690",
+        "name": "Build chunks"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://ollama:11434/api/embed",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "{\"model\":\"bge-m3\",\"input\":\"ping\"}",
+          "options": {
+            "timeout": 60000
+          }
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          720,
+          0
+        ],
+        "id": "3272500e-6795-5701-9fca-6a1e86295477",
+        "name": "Check Ollama ready",
+        "executeOnce": true,
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 3000,
+        "onError": "continueErrorOutput",
+        "notes": "Guard 1 (added 2026-12-07 after editor test T5): embeds one word with bge-m3 BEFORE anything is deleted. If Ollama is down or the model is missing, the run stops here and logs \"failed\", and support_kb is left untouched. Also warms the model up."
+      },
+      {
+        "parameters": {
+          "method": "DELETE",
+          "url": "http://qdrant:6333/collections/support_kb",
+          "options": {
+            "response": {
+              "response": {
+                "neverError": true
+              }
+            }
+          }
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          960,
+          0
+        ],
+        "id": "4b4a15da-c0f9-5ca7-a22c-8b4825f1446e",
+        "name": "Clear old vectors",
+        "executeOnce": true,
+        "onError": "continueErrorOutput",
+        "notes": "Deletes the whole support_kb collection (404 = it did not exist yet: fine), so a rebuild never leaves duplicate or stale chunks. Runs once, not once per chunk."
+      },
+      {
+        "parameters": {
+          "jsCode": "// The HTTP node above returned Qdrant's reply, not the chunks; hand the chunks from \"Build chunks\" to the insert.\nreturn $('Build chunks').all();\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1200,
+          0
+        ],
+        "id": "a28377ec-f92f-50db-99f2-b64df6f2212e",
+        "name": "Pass chunks on"
+      },
+      {
+        "parameters": {
+          "mode": "insert",
+          "qdrantCollection": {
+            "__rl": true,
+            "mode": "id",
+            "value": "support_kb"
+          },
+          "embeddingBatchSize": 200,
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+        "typeVersion": 1.4,
+        "position": [
+          1440,
+          0
+        ],
+        "id": "c83665ac-d8a2-551d-b440-c7aa821a6ee9",
+        "name": "Insert into Qdrant",
+        "credentials": {
+          "qdrantApi": {
+            "id": "qdrantLocal00001",
+            "name": "Qdrant (local)"
+          }
+        },
+        "onError": "continueErrorOutput"
+      },
+      {
+        "parameters": {
+          "model": "bge-m3"
+        },
+        "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+        "typeVersion": 1,
+        "position": [
+          1360,
+          240
+        ],
+        "id": "5c730426-1977-5a91-aa3a-61ed7ad2d924",
+        "name": "Embeddings Ollama (bge-m3)",
+        "credentials": {
+          "ollamaApi": {
+            "id": "ollamaLocal00001",
+            "name": "Ollama (local)"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "dataType": "json",
+          "jsonMode": "expressionData",
+          "jsonData": "={{ $json.text }}",
+          "textSplittingMode": "simple",
+          "options": {
+            "metadata": {
+              "metadataValues": [
+                {
+                  "name": "source_type",
+                  "value": "={{ $json.source_type ?? \"\" }}"
+                },
+                {
+                  "name": "slug",
+                  "value": "={{ $json.slug ?? \"\" }}"
+                },
+                {
+                  "name": "product_id",
+                  "value": "={{ $json.product_id ?? \"\" }}"
+                },
+                {
+                  "name": "title",
+                  "value": "={{ $json.title ?? \"\" }}"
+                },
+                {
+                  "name": "chunk_id",
+                  "value": "={{ $json.chunk_id ?? \"\" }}"
+                }
+              ]
+            }
+          }
+        },
+        "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+        "typeVersion": 1.1,
+        "position": [
+          1540,
+          240
+        ],
+        "id": "af587aed-ea50-55d3-907b-3a1284b8c387",
+        "name": "Chunk text + metadata"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://qdrant:6333/collections/support_kb/points/count",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "{\"exact\":true}",
+          "options": {
+            "timeout": 10000
+          }
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1680,
+          0
+        ],
+        "id": "e930f5ed-cf8c-54ff-99ba-a9155da4c128",
+        "name": "Count stored points",
+        "executeOnce": true,
+        "onError": "continueErrorOutput",
+        "notes": "Guard 2 (added 2026-12-07): asks Qdrant how many points support_kb really holds. Needed because when the embedding fails, the Qdrant insert node can still send its items down the SUCCESS output (seen in execution 235)."
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "6830b14f-9ca5-5c4e-98c9-0d1e014bd99b",
+                "leftValue": "={{ $json.result.count }}",
+                "rightValue": "={{ $('Build chunks').all().length }}",
+                "operator": {
+                  "type": "number",
+                  "operation": "equals"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": true,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          1920,
+          0
+        ],
+        "id": "03a20b9e-cea5-53fc-a906-ad165078c1c5",
+        "name": "All chunks stored?"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Log entry: rebuilt. Runs after \"Insert into Qdrant\" succeeded.\n// The counts come from \"Build chunks\" (code), never from an AI.\nconst chunks = $('Build chunks').all().map((i) => i.json);\nconst count = (type) => chunks.filter((c) => c.source_type === type).length;\n\nreturn [{\n  json: {\n    workflow_name: 'knowledge-base',\n    event_type: 'manual/rebuild',\n    execution_status: 'success',\n    execution_reference: $execution.id,\n    error_message: null,\n    details: {\n      collection: 'support_kb',\n      chunks: chunks.length,\n      policy_chunks: count('policy'),\n      product_chunks: count('product'),\n      embedding_model: 'bge-m3',\n    },\n    event_row_id: null,      // a manual run has no webhook delivery to close\n    event_status: null,\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2160,
+          -100
+        ],
+        "id": "130ff6fa-9d10-596d-9253-b6539d909721",
+        "name": "Log entry: rebuilt"
+      },
+      {
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "MSAn7N1X66i3Jk9K",
+            "mode": "list",
+            "cachedResultName": "SUB · Log Automation Event"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          2400,
+          -100
+        ],
+        "id": "7c522061-18a3-5d28-95ca-4d9bdb2fb758",
+        "name": "Log: rebuilt"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Log entry: failure. Fed by four places:\n//   1. Error output of \"Get knowledge sources\"   → step \"reading sources\"\n//   2. Error output of \"Check Ollama ready\"       → step \"checking Ollama (nothing deleted)\"\n//   3. Error output of \"Clear old vectors\" / \"Insert into Qdrant\" / \"Count stored points\" → \"embedding/storing\"\n//   4. False branch of \"All chunks stored?\"       → step \"verifying storage\" (Qdrant holds fewer points than chunks)\n// After step 3 or 4 the old collection may be gone, so this must be visible in the logs.\nconst e = $input.first().json;\n\n// Which nodes ran? In n8n, $('X').all() throws when X hasn't run in this execution.\nconst ran = (name) => { try { $(name).all(); return true; } catch (err) { return false; } };\nconst chunks = ran('Build chunks') ? $('Build chunks').all().length : null;   // null = the cards were never cut\n\nconst pointsStored = typeof e.result?.count === 'number' ? e.result.count : null;\n\n// n8n hands errors over in different shapes: {message}, {error: \"msg\"} or {error: {message, description}}.\nconst err = typeof e.error === 'string' ? { message: e.error } : (e.error || {});\nconst reasonParts = [e.message, err.message, err.description].filter(Boolean);\nconst reason = [...new Set(reasonParts)].join(': ') || 'unknown error';\n\nlet step, message;\nif (chunks === null) {\n  step = 'reading sources';\n} else if (pointsStored !== null) {\n  step = 'verifying storage';\n  message = `Qdrant holds ${pointsStored} points, expected ${chunks}`;\n} else if (!ran('Clear old vectors')) {\n  step = 'checking Ollama (nothing deleted)';\n} else {\n  step = 'embedding/storing';\n}\n\nconst details = { collection: 'support_kb', chunks_prepared: chunks, embedding_model: 'bge-m3' };\nif (pointsStored !== null) details.points_stored = pointsStored;\n\nreturn [{\n  json: {\n    workflow_name: 'knowledge-base',\n    event_type: 'manual/rebuild',\n    execution_status: 'failed',\n    execution_reference: $execution.id,\n    error_message: `Knowledge base rebuild failed while ${step}: ${message ?? reason}`,\n    details,\n    event_row_id: null,\n    event_status: null,\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2160,
+          420
+        ],
+        "id": "2c7fcce8-91f2-5319-9e75-bcae93989860",
+        "name": "Log entry: failure"
+      },
+      {
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "MSAn7N1X66i3Jk9K",
+            "mode": "list",
+            "cachedResultName": "SUB · Log Automation Event"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          2400,
+          420
+        ],
+        "id": "652785a8-2440-5c55-b14f-4b5855c19f20",
+        "name": "Log: failure"
+      },
+      {
+        "parameters": {
+          "content": "## Module 2a · Build Knowledge Base\nRun after changing a policy (ai/knowledge-base → scripts/build-knowledge-json.js → migration) or product text.\n\nPolicies + product texts (never price/stock) → one chunk per section/product → **check Ollama is up** → old collection deleted → bge-m3 vectors (Ollama) → Qdrant `support_kb` → **check Qdrant holds every chunk** → log.\n\nThe two checks (added 2026-12-07) stop a false \"success\" and stop the old cards being deleted when Ollama is down.",
+          "height": 220,
+          "width": 520,
+          "color": 4
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -40,
+          -300
+        ],
+        "id": "79312287-7f9b-55fd-a3bf-842c8690d16c",
+        "name": "About"
+      }
+    ],
+    "connections": {
+      "Rebuild knowledge base": {
+        "main": [
+          [
+            {
+              "node": "Get knowledge sources",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get knowledge sources": {
+        "main": [
+          [
+            {
+              "node": "Build chunks",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Log entry: failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build chunks": {
+        "main": [
+          [
+            {
+              "node": "Check Ollama ready",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check Ollama ready": {
+        "main": [
+          [
+            {
+              "node": "Clear old vectors",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Log entry: failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Clear old vectors": {
+        "main": [
+          [
+            {
+              "node": "Pass chunks on",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Log entry: failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Pass chunks on": {
+        "main": [
+          [
+            {
+              "node": "Insert into Qdrant",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Insert into Qdrant": {
+        "main": [
+          [
+            {
+              "node": "Count stored points",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Log entry: failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Count stored points": {
+        "main": [
+          [
+            {
+              "node": "All chunks stored?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Log entry: failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "All chunks stored?": {
+        "main": [
+          [
+            {
+              "node": "Log entry: rebuilt",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Log entry: failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Log entry: rebuilt": {
+        "main": [
+          [
+            {
+              "node": "Log: rebuilt",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Log entry: failure": {
+        "main": [
+          [
+            {
+              "node": "Log: failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Embeddings Ollama (bge-m3)": {
+        "ai_embedding": [
+          [
+            {
+              "node": "Insert into Qdrant",
+              "type": "ai_embedding",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Chunk text + metadata": {
+        "ai_document": [
+          [
+            {
+              "node": "Insert into Qdrant",
+              "type": "ai_document",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate",
+      "timezone": "Asia/Kolkata",
+      "availableInMCP": true
+    },
+    "staticData": null,
+    "meta": null,
+    "nodeGroups": [],
+    "pinData": {},
+    "versionId": "25cb539b-7935-4424-a242-75e1c8e0ebe9",
+    "activeVersionId": null,
+    "versionCounter": 4,
+    "triggerCount": 0,
+    "sourceWorkflowId": null,
+    "tags": [],
+    "shared": [
+      {
+        "updatedAt": "2026-12-04T06:26:21.020Z",
+        "createdAt": "2026-12-04T06:26:21.020Z",
+        "role": "workflow:owner",
+        "workflowId": "m2aKnowledgeBas1",
+        "projectId": "BoriXBKZVwHUVxeU",
+        "project": {
+          "updatedAt": "2026-11-29T12:19:41.389Z",
+          "createdAt": "2026-11-29T09:38:00.704Z",
+          "id": "BoriXBKZVwHUVxeU",
+          "name": "Rudra Bhardwaj <rudra.bhardwaj3154@gmail.com>",
+          "type": "personal",
+          "icon": null,
+          "description": null,
+          "customTelemetryTags": [],
+          "creatorId": "ed3481d3-ca94-4c67-a708-c361b097a1f9"
+        }
+      }
+    ],
+    "versionMetadata": {
+      "name": null,
+      "description": null
+    }
+  }
+]

@@ -1,0 +1,44 @@
+[
+  {
+    "slug": "cancellation",
+    "category": "cancellation",
+    "title": "Order Cancellation",
+    "content": "## Cancelling before shipping\nThis is demo text for a fictional store. An order can be cancelled until it has been shipped. To cancel, the customer contacts support with the order number, and a member of our team cancels it.\n\n## After the order has shipped\nAn order that has already shipped cannot be cancelled. The customer can refuse the delivery or return the item after it arrives, following the return policy.\n\n## Refunds for cancelled orders\nIf a prepaid order is cancelled before shipping, the payment is refunded to the original payment method after a member of our team confirms the cancellation."
+  },
+  {
+    "slug": "faq",
+    "category": "faq",
+    "title": "Frequently Asked Questions",
+    "content": "## Do you sell original products?\nThis is demo text for a fictional store. Yes. All products are sold new and come with the manufacturer's warranty where one applies.\n\n## Do products have a warranty?\nAudio products come with the manufacturer's warranty, usually one year from delivery. Shoes and sports gear do not have a warranty, but faulty items can be returned under the return policy.\n\n## Can I change my delivery address after ordering?\nThe address can be changed only before the order ships. Customers should contact support with the order number as soon as possible.\n\n## Do you offer gift wrapping or discounts?\nWe do not offer gift wrapping. The support assistant cannot give discounts or coupon codes."
+  },
+  {
+    "slug": "payments",
+    "category": "payments",
+    "title": "Payment Methods",
+    "content": "## Accepted payment methods\nThis is demo text for a fictional store. We accept UPI, debit cards, credit cards, net banking and cash on delivery.\n\n## Cash on delivery\nCash on delivery is available on most orders. The customer pays the courier in cash or by UPI at the door.\n\n## Payment problems\nIf a payment fails but money was taken from the account, it is usually returned automatically by the bank within a few business days. If it is not, customers can contact support with the order number and a member of our team will help."
+  },
+  {
+    "slug": "refunds",
+    "category": "refunds",
+    "title": "Refund Policy",
+    "content": "## When refunds are given\nThis is demo text for a fictional store. Refunds are given for returned items that meet the return policy, for orders cancelled before they ship, and for items that arrive faulty or wrong.\n\n## Every refund is checked by a person\nEvery refund request is reviewed by a member of our team before it is approved. The support assistant cannot approve, promise or speed up a refund. It can explain the policy and pass the request to the team.\n\n## How refunds are paid\nApproved refunds go back to the original payment method. Card, UPI and net banking refunds usually reach the customer within 5 to 7 business days after approval. For cash on delivery orders, the refund is sent by bank transfer after the customer shares their bank details with the team."
+  },
+  {
+    "slug": "returns",
+    "category": "returns",
+    "title": "Return Policy",
+    "content": "## Return window\nThis is demo text for a fictional store. Most products can be returned within 30 days of delivery.\n\n## Condition of returned items\nItems must be unused, in their original packaging, with all tags and accessories. Running shoes that have been worn outdoors cannot be returned unless they are faulty. Earbuds and headphones can be returned only if the seal is unbroken, or if they are faulty.\n\n## Faulty or wrong items\nIf an item arrives damaged, faulty or is not what was ordered, it can be returned within 30 days of delivery even if it has been opened. Please share a photo of the problem when asking for the return.\n\n## How to start a return\nCustomers start a return by contacting support with their order number and the reason for the return. A member of our team checks the request and confirms the next steps. Return pickup is arranged by us at no cost."
+  },
+  {
+    "slug": "shipping",
+    "category": "shipping",
+    "title": "Shipping and Delivery",
+    "content": "## Where we deliver\nThis is demo text for a fictional store. We deliver to all serviceable pin codes across India, including the North-East, through our courier partners. We do not ship outside India.\n\n## Delivery times\nOrders are packed within 1 to 2 business days after payment. Delivery usually takes 3 to 5 business days in metro cities and 5 to 7 business days in other areas. Remote areas can take longer.\n\n## Shipping charges\nStandard shipping is free on all orders. There is no express delivery option at the moment.\n\n## Tracking an order\nWhen an order ships, the customer receives a tracking link by email. Customers can also ask the support assistant for the status of their order by giving their order number."
+  },
+  {
+    "slug": "store-info",
+    "category": "store",
+    "title": "About Stride & Sound",
+    "content": "## Who we are\nThis is demo text for a fictional store. Stride & Sound is an online store in India that sells running shoes, sports gear and audio products such as headphones, earbuds and Bluetooth speakers.\n\n## Contact and support hours\nCustomers can contact support through the chat on our website or by email at support@mock-store.local. Support answers messages Monday to Saturday, 10 AM to 7 PM India time. Messages sent outside these hours are answered on the next working day.\n\n## Talking to a person\nCustomers can ask to talk to a person at any time. The assistant then passes the conversation to a member of our team, who replies as soon as possible during support hours."
+  }
+]

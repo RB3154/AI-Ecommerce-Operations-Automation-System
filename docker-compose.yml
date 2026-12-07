@@ -114,7 +114,49 @@ services:
       # Web inbox. SMTP (1025) is only reachable inside the Docker network, at mailpit:1025.
       - "127.0.0.1:${MAILPIT_HOST_PORT:-8025}:8025"
 
+  # Ollama runs the embedding model (bge-m3) for the Module 2 knowledge base. Exactly ONE of these two
+  # services runs, chosen by COMPOSE_PROFILES in .env:
+  #   ollama-gpu  uses the NVIDIA GPU (needs an NVIDIA driver; Docker Desktop passes the GPU through WSL2)
+  #   ollama-cpu  uses the processor only (for when the GPU is not wanted or not available)
+  # Both answer at http://ollama:11434 inside the Docker network and share the ollama_data volume,
+  # so switching never re-downloads the model. To switch:
+  #   1. docker compose stop ollama-gpu ollama-cpu
+  #   2. change COMPOSE_PROFILES in .env
+  #   3. docker compose up -d
+  ollama-gpu: &ollama
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.21}
+    container_name: ai-ecommerce-ollama-gpu
+    profiles: [ollama-gpu]
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "127.0.0.1:${OLLAMA_HOST_PORT:-11434}:11434"
+    networks:
+      default:
+        aliases: [ollama]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  ollama-cpu:
+    <<: *ollama
+    container_name: ai-ecommerce-ollama-cpu
+    profiles: [ollama-cpu]
+    deploy: {}
+
 volumes:
   postgres_data:
   n8n_data:
   qdrant_data:
+  ollama_data:

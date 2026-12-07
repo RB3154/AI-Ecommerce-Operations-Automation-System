@@ -4,7 +4,7 @@
 //   const out = await runCodeNode('code-nodes/module-7-business-report/01-set-report-period.js', {
 //     input: [{...}],                     // $input items (json only)
 //     env: { AI_PROVIDER: 'groq' },       // $env
-//     nodes: { 'Node name': { json: {...}, isExecuted: true } },   // $('Node name')
+//     nodes: { 'Node name': { json: {...}, isExecuted: true } },   // $('Node name') ; or { all: [{...}, {...}] } for many items
 //     now: new Date('2026-12-03T03:45:00Z'),                       // fixed clock
 //   });
 //   // out = array of the json objects the node returned
@@ -32,7 +32,9 @@ async function runCodeNode(relPath, stubs = {}) {
   const $ = (name) => {
     const n = nodes[name];
     if (!n) throw new Error(`Referenced node doesn't exist or hasn't run: ${name}`);
-    return { first: () => ({ json: n.json || {} }), all: () => [{ json: n.json || {} }], isExecuted: n.isExecuted !== false };
+    // n.all (optional): every item the node returned; otherwise the node returned the single item n.json
+    const all = n.all ? n.all.map((json) => ({ json })) : [{ json: n.json || {} }];
+    return { first: () => all[0], all: () => all, isExecuted: n.isExecuted !== false };
   };
   const fn = new AsyncFunction('$input', '$env', '$', '$execution', 'Date', code);
   const out = await fn($input, stubs.env || {}, $, { id: stubs.executionId || 'test-exec' }, fixedDate(stubs.now));

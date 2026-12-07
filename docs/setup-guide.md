@@ -17,7 +17,7 @@ If a port is already in use on your machine, change the `*_HOST_PORT` values.
 ## 2. Start the stack
 ```bash
 docker compose up -d
-docker compose ps        # all 4 services should show "(healthy)"
+docker compose ps        # all 5 services should show "(healthy)" (4 + Ollama, from Phase 3)
 ```
 
 On the **first** start, Postgres automatically:
@@ -30,6 +30,7 @@ On the **first** start, Postgres automatically:
 | n8n | http://localhost:5679 | Workflow editor |
 | Mailpit | http://localhost:8025 | Test inbox: every email the system sends lands here |
 | Qdrant | http://localhost:6333/dashboard | Vector database (used from Phase 3) |
+| Ollama | http://localhost:11434 | Runs the embedding model `bge-m3` (Phase 3); on the GPU or CPU, see below |
 | Postgres | localhost:5433 | View the data with DBeaver: host `localhost`, port `5433`, database `ecommerce`, user `ecommerce_app`, password = `ECOMMERCE_DB_PASSWORD` from `.env` |
 
 ## 3. First-time n8n setup (in the browser)
@@ -101,6 +102,30 @@ python tests/send_webhook.py orders/create tests/sample-payloads/shopify-orders-
 
 The scenarios that were run (duplicates, invalid payload, bad signature, DB failure, retry) and their real outputs are in [tests/test-results.md](../tests/test-results.md).
 After testing, reset the business data with the reset command below, so that order #1011 can be sent again as a new order.
+
+## Ollama: GPU or CPU (Phase 3)
+Ollama turns text into vectors for the support knowledge base, using the model `bge-m3`. It can run on an
+NVIDIA graphics card (fast) or on the processor (slower, but works everywhere). One line in `.env` decides:
+
+| `.env` line | Runs on | When to use |
+|---|---|---|
+| `COMPOSE_PROFILES=ollama-gpu` (default) | NVIDIA GPU | You have an NVIDIA card with a current driver |
+| `COMPOSE_PROFILES=ollama-cpu` | Processor | No NVIDIA card, a driver problem, or you don't want the GPU used |
+
+**To switch**
+1. `docker compose stop ollama-gpu ollama-cpu`
+2. Change the `COMPOSE_PROFILES` line in `.env`
+3. `docker compose up -d`
+
+The model is stored in the `ollama_data` volume, which both modes share, so switching never downloads it again.
+n8n always reaches Ollama at `http://ollama:11434`, so no workflow changes.
+
+**First time only:** download the model: `docker compose exec ollama-gpu ollama pull bge-m3` (or `ollama-cpu`).
+**Check which one is used:** `docker compose exec ollama-gpu ollama ps` shows `100% GPU` or `100% CPU` in the PROCESSOR column
+(run it right after a question was embedded; an idle model is unloaded after a few minutes).
+
+If GPU mode fails to start (for example right after an NVIDIA driver update), restart Docker Desktop or the PC;
+if it still fails, switch to CPU mode.
 
 ## Everyday commands
 | Task | Command |

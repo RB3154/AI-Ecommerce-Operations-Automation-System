@@ -273,3 +273,50 @@ Notes: the first T1–T3 attempt (log rows 12–14) still had an old 27 Nov pin 
 - **Tests (TDD):** two tests added to `tests/module-7/check.test.js`; the "up for new" test failed first with the exact message above, then passed. All Module 7 unit tests: **54/54 pass**.
 - **Real case replayed:** execution 181's actual Groq note and facts through the fixed code → `generated`, no problems (before: `fallback_failed_validation`).
 - Deployed by exporting the workflow from n8n, replacing only the Check AI summary node's code (n8n code was first confirmed identical to the old file; no pins), and re-importing. Export refreshed in `workflows/modules/module-7-business-report.json`. The workflow was not published, so nothing was unpublished.
+
+## Phase 3 · Module 2, Stage 1: Ollama + knowledge base (2026-12-04)
+
+**Ollama** (`ollama/ollama:0.40.21`, model `bge-m3`):
+| Check | Result |
+|---|---|
+| Embedding length | 1024 ✅ |
+| GPU mode (`COMPOSE_PROFILES=ollama-gpu`) | `ollama ps` → 100% GPU; log: NVIDIA GeForce RTX 5050 Laptop GPU, CUDA, compute 12.0, 7.9 GiB ✅ |
+| CPU mode (`COMPOSE_PROFILES=ollama-cpu`) | `ollama ps` → 100% CPU, same model, no re-download ✅ |
+| Other containers during start/switch | kept running (n8n, Postgres, Qdrant, Mailpit "Up About an hour") ✅ |
+
+**Database:** migration `database/migrations/2026-12-04-module-2.sql` run twice on the live DB: 7 `knowledge_documents` rows, second run a no-op; `ecommerce_app` has INSERT, SELECT, UPDATE. Fresh install (`schema.sql` + `seed.sql`) checked on a throwaway database: "seeded knowledge-documents: 7 rows".
+
+**Workflow `Module 2a · Build Knowledge Base`** (id `m2aKnowledgeBas1`), run from the CLI:
+| Run | Execution | Result |
+|---|---|---|
+| 1 | 216 | success; Qdrant `support_kb`: 39 points (24 policy sections + 15 products), vector size 1024, Cosine; log row 27 `success` |
+| 2 (rebuild) | 218 | success; still 39 points (old collection deleted first, no duplicates); log row 28 |
+
+**Retrieval check** (`node tests/module-2/retrieval-check.js`): 7/7 top matches correct.
+| Question | Top match (score) |
+|---|---|
+| What is your return policy? | returns (0.665) |
+| return policy kya hai? | returns (0.621) |
+| Do you offer refunds if I don't like the product? | refunds (0.660) |
+| How can I cancel my order? | cancellation (0.732) |
+| Which payment methods do you take? | payments (0.704) |
+| Does the AuraSound headphone have noise cancellation? | AuraSound Wireless Headphones (0.746) |
+| Do you deliver to Guwahati? | shipping (0.598) |
+
+**Unit tests:** `node --test "tests/module-2/*.test.js"` 17/17 pass (knowledge docs, chunks, sources query as ecommerce_app, 2a log entries). Module 7 suite still 54/54 after extending the shared harness (`all` items per node).
+
+### Module 2a fix: false "success" when Ollama is down (2026-12-07)
+
+**Found by** editor test T5: Ollama stopped, "Clear old vectors" pinned. Execution 235: the Ollama embeddings node retried by itself for ~130 s, then failed with `fetch failed`, but "Insert into Qdrant" (on error: continue with error output) sent its 39 items down the **success** output, so log row 35 says `success` with `chunks: 39`. Nothing was stored. In a real run, Clear would already have emptied `support_kb`.
+
+**Fix:** guard 1 **Check Ollama ready** (embeds "ping" with bge-m3 before Clear, 3 tries, error output → failure log, nothing deleted); guard 2 **Count stored points** (exact Qdrant count after insert) + **All chunks stored?** (count = chunks made, else failure log). `failure.js` now names the step (checking Ollama / verifying storage) and reads n8n's `{error: "msg"}` and `{error: {message, description}}` shapes (was "unknown error").
+
+| Check | Result |
+|---|---|
+| New unit tests written first, seen failing | 4/4 RED for the expected reasons ✅ |
+| `node --test tests/module-2/*.test.js tests/module-7/*.test.js` after the fix | 75/75 pass ✅ |
+| `validate_node_config` (n8n MCP) for the 3 new nodes | valid ✅ |
+| Workflow re-imported (16 nodes), export saved to `workflows/modules/` | ✅ |
+| Real run, guard 1 (Ollama stopped) | execution 237: Check Ollama ready → error output after 18 s → log row 36 `failed while checking Ollama (nothing deleted): getaddrinfo ENOTFOUND ollama`; Clear never ran; still 39 points ✅ |
+| Real run, happy path through both guards | execution 239: Check Ollama ready → Clear → Insert (39) → Count stored points → All chunks stored? true → log row 37 `success`, 39 points ✅ |
+| Guard 2 false branch in a real run (T6, Count stored points pinned to 12) | execution 241: All chunks stored? → false → log row 38 `failed while verifying storage: Qdrant holds 12 points, expected 39`, points_stored 12; Qdrant really 39 ✅ |

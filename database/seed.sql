@@ -11,6 +11,7 @@
 \set checkouts_json `cat /mock-data/abandoned-checkouts.json`
 \set returns_json   `cat /mock-data/return-requests.json`
 \set support_json   `cat /mock-data/support-history.json`
+\set kb_json        `cat /mock-data/knowledge-documents.json`
 
 BEGIN;
 
@@ -21,7 +22,8 @@ INSERT INTO seed_input VALUES
   ('orders',              :'orders_json'),
   ('abandoned-checkouts', :'checkouts_json'),
   ('return-requests',     :'returns_json'),
-  ('support-history',     :'support_json');
+  ('support-history',     :'support_json'),
+  ('knowledge-documents', :'kb_json');
 
 -- ---------------------------------------------------------------- settings
 INSERT INTO settings (key, value, description) VALUES
@@ -149,6 +151,12 @@ FROM jsonb_to_recordset((SELECT data FROM seed_input WHERE name = 'support-histo
           conversation_status TEXT, escalation_reason TEXT, hours_ago INT)
 LEFT JOIN customers c ON c.shopify_customer_id = h.customer_id;
 
+-- ------------------------------------------- knowledge base documents (Module 2)
+INSERT INTO knowledge_documents (slug, category, title, content)
+SELECT k.slug, k.category, k.title, k.content
+FROM jsonb_to_recordset((SELECT data FROM seed_input WHERE name = 'knowledge-documents'))
+     AS k(slug TEXT, category TEXT, title TEXT, content TEXT);
+
 -- ------------------------------------------- initial inventory snapshot
 INSERT INTO inventory_logs (product_id, previous_quantity, current_quantity, inventory_status,
                             threshold_used, source)
@@ -173,6 +181,7 @@ BEGIN
              WHEN 'abandoned-checkouts' THEN (SELECT count(*) FROM abandoned_carts)
              WHEN 'return-requests'     THEN (SELECT count(*) FROM return_requests)
              WHEN 'support-history'     THEN (SELECT count(*) FROM support_conversations)
+             WHEN 'knowledge-documents' THEN (SELECT count(*) FROM knowledge_documents)
            END AS loaded
     FROM seed_input s
   LOOP
