@@ -75,6 +75,13 @@ services:
       AI_PROVIDER: ${AI_PROVIDER:-groq}
       # Groq model ID (see console.groq.com/docs/models). API keys live in n8n credentials, not here.
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      # n8n's built-in OpenTelemetry tracing, sent straight to Langfuse (OTLP over HTTP). Off unless N8N_OTEL_ENABLED=true.
+      # LANGFUSE_OTEL_AUTH = base64 of "<public key>:<secret key>" (in .env, never committed).
+      N8N_OTEL_ENABLED: ${N8N_OTEL_ENABLED:-false}
+      N8N_OTEL_EXPORTER_OTLP_ENDPOINT: ${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}/api/public/otel
+      N8N_OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Basic ${LANGFUSE_OTEL_AUTH:-},x-langfuse-ingestion-version=4"
+      # n8n only traces production runs (webhook/schedule) by default; false = also manual editor runs
+      N8N_OTEL_TRACES_PRODUCTION_ONLY: ${N8N_OTEL_TRACES_PRODUCTION_ONLY:-true}
     volumes:
       - n8n_data:/home/node/.n8n
       # Lets the n8n CLI import workflow files from the repo

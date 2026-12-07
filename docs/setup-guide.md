@@ -127,6 +127,32 @@ n8n always reaches Ollama at `http://ollama:11434`, so no workflow changes.
 If GPU mode fails to start (for example right after an NVIDIA driver update), restart Docker Desktop or the PC;
 if it still fails, switch to CPU mode.
 
+## Langfuse tracing (Phase 3)
+n8n has OpenTelemetry tracing built in. When it's on, every run is sent straight to Langfuse (EU cloud), with no
+workflow changes:
+- one **trace** per workflow run (`workflow.execute`), with one span per node (`node.execute`);
+- a **generation** for each Groq call, with the model, input/output/total **token counts** and how long it took.
+
+The **question and answer text is not sent** for normal AI nodes (n8n only sends text for its newer Agents feature),
+so no customer data leaves the machine. To read the text, open the run in n8n: the run number is in the trace's
+metadata as `n8n.execution.id`.
+
+**Turn it on**
+1. In `.env`: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` (Langfuse → Project settings → API keys),
+   `LANGFUSE_OTEL_AUTH` (base64 of `public:secret`, command in `.env.example`) and `N8N_OTEL_ENABLED=true`.
+2. `docker compose up -d n8n`, then refresh the n8n editor.
+
+**Turn it off:** `N8N_OTEL_ENABLED=false`, then `docker compose up -d n8n`.
+
+**Manual editor runs** are only traced with `N8N_OTEL_TRACES_PRODUCTION_ONLY=false`. With the default `true`, only real
+runs (webhooks, schedules) are traced.
+
+**Harmless warning:** at startup n8n logs `Failed to connect to OpenTelemetry OTLP endpoint during startup`. Its startup
+check calls the base address, which Langfuse doesn't answer (404). Sending traces still works, so don't change anything
+because of it.
+
+**Where to look:** Langfuse → **Tracing** (traces list) → newest traces. Open one and click the Groq Chat Model generation to see the tokens.
+
 ## Everyday commands
 | Task | Command |
 |---|---|

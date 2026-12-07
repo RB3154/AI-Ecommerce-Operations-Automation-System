@@ -320,3 +320,16 @@ Notes: the first T1–T3 attempt (log rows 12–14) still had an old 27 Nov pin 
 | Real run, guard 1 (Ollama stopped) | execution 237: Check Ollama ready → error output after 18 s → log row 36 `failed while checking Ollama (nothing deleted): getaddrinfo ENOTFOUND ollama`; Clear never ran; still 39 points ✅ |
 | Real run, happy path through both guards | execution 239: Check Ollama ready → Clear → Insert (39) → Count stored points → All chunks stored? true → log row 37 `success`, 39 points ✅ |
 | Guard 2 false branch in a real run (T6, Count stored points pinned to 12) | execution 241: All chunks stored? → false → log row 38 `failed while verifying storage: Qdrant holds 12 points, expected 39`, points_stored 12; Qdrant really 39 ✅ |
+
+## Langfuse tracing: n8n built-in OpenTelemetry (2026-12-07)
+
+Design: `docs/superpowers/specs/2026-12-07-langfuse-tracing-design.md`. n8n 2.49.8 sends OTLP/HTTP spans straight to Langfuse Cloud EU (`/api/public/otel`). No workflow changes.
+
+| Check | Result |
+|---|---|
+| Langfuse OTLP endpoint + key, test POST from inside the n8n container | `POST /api/public/otel/v1/traces` → **200** ✅ (`GET /api/public/otel` → 404, which is why n8n logs the harmless startup warning) |
+| Manual run with the default `N8N_OTEL_TRACES_PRODUCTION_ONLY=true` (spike execution 243) | **not traced**, as the n8n docs say (production runs only) |
+| Manual run with `N8N_OTEL_TRACES_PRODUCTION_ONLY=false` (spike execution 244: Basic LLM Chain + Groq Chat Model) | trace `workflow.execute` + 3 `node.execute` spans; GENERATION "Groq Chat Model": tokens **87 in / 123 out / 210 total**, model `openai/gpt-oss-20b`, provider `groq`, latency 1.28 s, `n8n.workflow.name` + `n8n.execution.id` in metadata ✅ |
+| Prompt/answer text in Langfuse | `input` and `output` **empty** (n8n sends no text for normal AI nodes, so no customer data leaves the machine) ✅ |
+| Fresh install without Langfuse settings | `docker compose --env-file .env.example config` OK; tracing defaults to off ✅ |
+| First real module run traced | **pending:** first real run (for example Module 6b at 09:00) |
