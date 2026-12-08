@@ -1,4 +1,5 @@
-// Log entry: processed. The happy path. It has TWO inputs:
+// Ending: processed. The happy path: Shopify was already answered by "Respond 200 Accepted", so there are no
+// reply fields and this goes straight to SUB · Finish run. It has TWO inputs:
 //   - from "Slack: inventory alert" (the status changed, so an alert was sent), or
 //   - from the false output of "Alert needed?" (the status did not change, so there was no alert).
 // success = stock saved (and the alert, if any, was posted). partial = stock saved, but Slack failed.
@@ -12,7 +13,7 @@ return [{
   json: {
     workflow_name: 'inventory-update',
     event_type: 'inventory_levels/update',
-    execution_status: slackFailed ? 'partial' : 'success',
+    outcome: slackFailed ? 'partial' : 'success',
     execution_reference: $execution.id,
     error_message: slackFailed ? `Slack alert failed: ${slack.slack_error}` : null,
     details: {
@@ -30,5 +31,7 @@ return [{
     // The stock level IS saved, so the event is completed even if Slack failed.
     event_row_id: g.event_row_id ?? null,
     event_status: 'completed',
+    status_code: null,             // the reply was already sent
+    body: null,
   },
 }];

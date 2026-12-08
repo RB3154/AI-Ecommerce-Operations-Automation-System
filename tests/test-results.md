@@ -424,3 +424,24 @@ Plan: `docs/superpowers/plans/2026-12-08-finish-run-2b.md`. Spec: `docs/superpow
 - `support_conversations`: `test-2b-finish-run-01` → `answered`.
 
 **Not run for real** (they post Slack alerts; covered by unit tests and editor tests T5 and T10): the error branch (alert, then log) and the database-failure endings.
+
+## SUB · Finish run → Module 6a switch-over (2026-12-08)
+
+Plan: `docs/superpowers/plans/2026-12-09-finish-run-6a.md`.
+
+**Unit tests:** `tests/module-6a/endings.test.js` (8, Module 6a's first unit tests; all 8 failed before the endings were changed). The full run `node --test "tests/module-2/*.test.js" tests/sub-workflows/finish-run.test.js tests/module-6a/*.test.js` → **131/131 pass**.
+- Each early ending's outcome, reply code and body. The bodies are word for word the old Respond nodes' bodies.
+- The guard fields: duplicate and rejected endings leave `processed_events` alone; invalid payload and DB failure mark the delivery `failed`; unknown product and processed mark it `completed`.
+- DB failure: reads 4 error shapes.
+- Processed: no alert → success, alert posted → success, Slack failed → partial with the delivery still `completed`.
+
+**Import check:** Module 6a went from 33 to 25 nodes (19 working nodes and 6 sticky notes). It was built by patching the live export (the export matched n8n's copy first), and n8n stores it with 0 differences from the build. The 11 kept nodes are unchanged. `Reply` stores `responseCode = {{ $json.status_code }}`.
+
+**Real run** (user approved, no Slack, no AI): `send_webhook.py inventory_levels/update <Earbuds at 40> --webhook-id test-6a-finish-run-01` (40 → 40, no status change).
+- Reply: `HTTP 200 {"status":"accepted","product":"Bluetooth Earbuds Pro","previous_quantity":40,"current_quantity":40,"inventory_status":"in_stock"}`.
+- Executions: 321 Module 6a (success) → 322 SUB · Shopify Webhook Guard → 323 SUB · Finish run (Result `{"logged":true,"alerted":false}`) → 324 SUB · Log Automation Event.
+- `automation_logs` id 69: `inventory-update`, execution 321, `success`. `processed_events` `test-6a-finish-run-01`: `completed`.
+
+**Not run for real** (they post to Slack or need a broken database): the DB-failure alert, the low-stock alert and Slack failing. These are covered by the unit tests and the editor tests in `manual test cases/MODULE-6A-EDITOR-TESTS.md` (T2, T3, T8).
+
+**Also on 2026-12-08:** Module 2b's canvas was re-laid out on a grid (positions and sticky notes only; n8n's stored copy has 0 differences in parameters and connections). Re-published by the user and exported.

@@ -67,16 +67,16 @@ Not in a file: **search_knowledge_base** (Qdrant Vector Store as a tool, `suppor
 | `02-save-stock-level.sql` | Save stock level | Postgres | Finds the product, saves the new quantity, writes an `inventory_logs` row, returns old and new status |
 | `03-decide-alert.js` | Decide alert | Code | Alerts only when the status changes (low / out / back in stock) and writes the Slack text |
 
-`log-entries/`: one Code node per ending, each building the row for **SUB · Log Automation Event**:
+`endings/`: one Code node per way a run ends. Each outputs `outcome` and the log fields for **SUB · Finish run**, keeping the webhook-guard fields (`event_row_id`, `event_status`), so the delivery is still marked completed or failed. Each one except `processed` also outputs the reply (`status_code`, `body`) for the shared **Reply** node. Tests: `node --test tests/module-6a/*.test.js`.
 
-| File | n8n node | Runs after |
-|---|---|---|
-| `rejected.js` | Log entry: rejected | Respond 401 Unauthorized |
-| `duplicate-webhook.js` | Log entry: duplicate webhook | Respond 200 (duplicate) |
-| `invalid-payload.js` | Log entry: invalid payload | Respond 400 Bad Request |
-| `db-failure.js` | Log entry: DB failure | Respond 500 (retry later) |
-| `unknown-product.js` | Log entry: unknown product | Respond 200 (unknown product) |
-| `processed.js` | Log entry: processed | Slack: inventory alert, or the false output of Alert needed? |
+| File | n8n node | Runs after | outcome | Reply | Delivery marked |
+|---|---|---|---|---|---|
+| `duplicate-webhook.js` | Ending: duplicate webhook | Route by verdict (duplicate) | skipped | 200 | unchanged |
+| `rejected.js` | Ending: rejected | Route by verdict (rejected) | rejected | 401 | not recorded |
+| `invalid-payload.js` | Ending: invalid payload | Payload valid? (false) | rejected | 400 | failed |
+| `db-failure.js` | Ending: DB failure | Save stock level (error output) | error (+ Slack alert) | 500 | failed (Shopify's retry is let through) |
+| `unknown-product.js` | Ending: unknown product | Product found? (false) | rejected | 200 | completed |
+| `processed.js` | Ending: processed | Slack: inventory alert, or Alert needed? (false) | success / partial (Slack failed) | already sent by Respond 200 Accepted | completed |
 
 ## module-6b-daily-inventory-report/ (workflow: "Module 6b · Daily Inventory Report")
 
