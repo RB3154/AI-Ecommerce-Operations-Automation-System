@@ -1,10 +1,10 @@
 [
   {
-    "updatedAt": "2026-12-07T09:30:46.985Z",
+    "updatedAt": "2026-12-08T07:00:16.210Z",
     "createdAt": "2026-12-04T06:26:21.020Z",
     "id": "m2aKnowledgeBas1",
     "name": "Module 2a · Build Knowledge Base",
-    "description": null,
+    "description": "Rebuilds Qdrant support_kb from policies + product texts (bge-m3 via Ollama). Run by hand after editing ai/knowledge-base (then scripts/build-knowledge-json.js + migration) or product text. Guards: Ollama up before delete; Qdrant count = chunks.",
     "active": false,
     "isArchived": false,
     "nodes": [
@@ -33,14 +33,14 @@
         ],
         "id": "1d223197-789b-54db-9b9e-7f93a8549189",
         "name": "Get knowledge sources",
+        "retryOnFail": true,
+        "waitBetweenTries": 2000,
         "credentials": {
           "postgres": {
             "id": "FSAEUXbCbVPIHYm1",
             "name": "Ecommerce DB"
           }
         },
-        "retryOnFail": true,
-        "waitBetweenTries": 2000,
         "onError": "continueErrorOutput"
       },
       {
@@ -127,8 +127,8 @@
             "mode": "id",
             "value": "support_kb"
           },
-          "embeddingBatchSize": 200,
-          "options": {}
+          "options": {},
+          "embeddingBatchSize": 200
         },
         "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
         "typeVersion": 1.4,
@@ -154,7 +154,7 @@
         "typeVersion": 1,
         "position": [
           1360,
-          240
+          224
         ],
         "id": "5c730426-1977-5a91-aa3a-61ed7ad2d924",
         "name": "Embeddings Ollama (bge-m3)",
@@ -167,10 +167,8 @@
       },
       {
         "parameters": {
-          "dataType": "json",
           "jsonMode": "expressionData",
           "jsonData": "={{ $json.text }}",
-          "textSplittingMode": "simple",
           "options": {
             "metadata": {
               "metadataValues": [
@@ -196,13 +194,15 @@
                 }
               ]
             }
-          }
+          },
+          "dataType": "json",
+          "textSplittingMode": "simple"
         },
         "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
         "typeVersion": 1.1,
         "position": [
-          1540,
-          240
+          1536,
+          224
         ],
         "id": "af587aed-ea50-55d3-907b-3a1284b8c387",
         "name": "Chunk text + metadata"
@@ -221,7 +221,7 @@
         "type": "n8n-nodes-base.httpRequest",
         "typeVersion": 4.2,
         "position": [
-          1680,
+          1760,
           0
         ],
         "id": "e930f5ed-cf8c-54ff-99ba-a9155da4c128",
@@ -258,7 +258,7 @@
         "type": "n8n-nodes-base.if",
         "typeVersion": 2.2,
         "position": [
-          1920,
+          2000,
           0
         ],
         "id": "03a20b9e-cea5-53fc-a906-ad165078c1c5",
@@ -271,8 +271,8 @@
         "type": "n8n-nodes-base.code",
         "typeVersion": 2,
         "position": [
-          2160,
-          -100
+          2240,
+          0
         ],
         "id": "130ff6fa-9d10-596d-9253-b6539d909721",
         "name": "Log entry: rebuilt"
@@ -298,8 +298,8 @@
         "type": "n8n-nodes-base.executeWorkflow",
         "typeVersion": 1.4,
         "position": [
-          2400,
-          -100
+          2480,
+          0
         ],
         "id": "7c522061-18a3-5d28-95ca-4d9bdb2fb758",
         "name": "Log: rebuilt"
@@ -311,8 +311,8 @@
         "type": "n8n-nodes-base.code",
         "typeVersion": 2,
         "position": [
-          2160,
-          420
+          2240,
+          560
         ],
         "id": "2c7fcce8-91f2-5319-9e75-bcae93989860",
         "name": "Log entry: failure"
@@ -338,27 +338,75 @@
         "type": "n8n-nodes-base.executeWorkflow",
         "typeVersion": 1.4,
         "position": [
-          2400,
-          420
+          2480,
+          560
         ],
         "id": "652785a8-2440-5c55-b14f-4b5855c19f20",
         "name": "Log: failure"
       },
       {
-        "parameters": {
-          "content": "## Module 2a · Build Knowledge Base\nRun after changing a policy (ai/knowledge-base → scripts/build-knowledge-json.js → migration) or product text.\n\nPolicies + product texts (never price/stock) → one chunk per section/product → **check Ollama is up** → old collection deleted → bge-m3 vectors (Ollama) → Qdrant `support_kb` → **check Qdrant holds every chunk** → log.\n\nThe two checks (added 2026-12-07) stop a false \"success\" and stop the old cards being deleted when Ollama is down.",
-          "height": 220,
-          "width": 520,
-          "color": 4
-        },
+        "id": "fccf5d40-12b5-4d01-8602-8806fa93ba1e",
+        "name": "① Read and cut",
         "type": "n8n-nodes-base.stickyNote",
         "typeVersion": 1,
         "position": [
-          -40,
-          -300
+          -64,
+          -192
         ],
-        "id": "79312287-7f9b-55fd-a3bf-842c8690d16c",
-        "name": "About"
+        "parameters": {
+          "content": "## ① Read the sources, cut them into chunks\nPolicies + active product texts (never price or stock: those are read live at question time).\nOne chunk per policy section, one chunk per product.",
+          "width": 704,
+          "height": 632,
+          "color": 4
+        }
+      },
+      {
+        "id": "92673261-dea2-4745-a407-1cb574149139",
+        "name": "② Check, clear, store",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          664,
+          -192
+        ],
+        "parameters": {
+          "content": "## ② Check Ollama, then replace the old vectors\n**Guard 1:** Ollama must answer BEFORE the old collection is deleted, so an Ollama outage never leaves support_kb empty.\nThen bge-m3 turns each chunk into 1024 numbers and Qdrant stores them in `support_kb`.",
+          "width": 1016,
+          "height": 632,
+          "color": 5
+        }
+      },
+      {
+        "id": "c7d2e7af-5edf-4468-a074-1f940a999e45",
+        "name": "③ Verify and log",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          1704,
+          -192
+        ],
+        "parameters": {
+          "content": "## ③ Verify, then log success\n**Guard 2:** Qdrant must hold exactly one point per chunk, which stops a false \"success\" (seen in run 235).\nResult goes to automation_logs via SUB · Log Automation Event.",
+          "width": 936,
+          "height": 632,
+          "color": 6
+        }
+      },
+      {
+        "id": "30eb6291-1ad7-4c69-a5e7-65ec191abd96",
+        "name": "If any step fails",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          2184,
+          464
+        ],
+        "parameters": {
+          "content": "## If any step fails\nEvery error exit and a failed Guard 2 end here: one `failed` row naming the step.",
+          "width": 456,
+          "height": 240,
+          "color": 7
+        }
       }
     ],
     "connections": {
@@ -555,12 +603,15 @@
       "availableInMCP": true
     },
     "staticData": null,
-    "meta": null,
+    "meta": {
+      "aiBuilderAssisted": true,
+      "builderVariant": "mcp"
+    },
     "nodeGroups": [],
     "pinData": {},
-    "versionId": "25cb539b-7935-4424-a242-75e1c8e0ebe9",
+    "versionId": "f321d4c7-551d-4404-b49b-1be7b0ebb332",
     "activeVersionId": null,
-    "versionCounter": 4,
+    "versionCounter": 9,
     "triggerCount": 0,
     "sourceWorkflowId": null,
     "tags": [],
@@ -585,8 +636,8 @@
       }
     ],
     "versionMetadata": {
-      "name": null,
-      "description": null
+      "name": "Restore explicit default params dropped by layout save",
+      "description": "Updated nodes: Insert into Qdrant, Chunk text + metadata"
     }
   }
 ]
