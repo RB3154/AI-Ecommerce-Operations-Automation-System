@@ -1,4 +1,4 @@
-// Log entry: report sent. Runs after "Slack: report ping".
+// Ending: report sent. Runs after "Slack: report ping". → SUB · Finish run.
 // success = the report was saved, emailed and pinged. partial = saved, but the email and/or the Slack ping
 // failed (the report is still in the reports table, and its numbers are in this log row).
 const p = $('Set report period').first().json;
@@ -16,7 +16,7 @@ return [{
   json: {
     workflow_name: 'business-report',
     event_type: `schedule/${p.report_type}`,
-    execution_status: problems.length ? 'partial' : 'success',
+    outcome: problems.length ? 'partial' : 'success',
     execution_reference: $execution.id,
     error_message: problems.length ? problems.join('; ') : null,
     details: {

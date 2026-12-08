@@ -115,13 +115,13 @@ Not in a file: **AI turned on?** (If), **Report is new?** (If on `is_new`), **Se
 
 Never write a dollar sign followed by a number inside these SQL comments: n8n fills in query parameters everywhere, comments included.
 
-`log-entries/`:
+`endings/`: one Code node per way a run ends. Each outputs `outcome` and the log fields for **SUB · Finish run**. There are no reply fields (scheduled or manual runs) and no delivery to mark. Tests: `node --test tests/module-7/endings.test.js`.
 
-| File | n8n node | Runs after |
-|---|---|---|
-| `report-sent.js` | Log entry: report sent | Slack: report ping (`success`, or `partial` if the email or Slack failed) |
-| `already-sent.js` | Log entry: already sent | The false output of Report is new? (`skipped_duplicate`) |
-| `db-failure.js` | Log entry: DB failure | Error output of Get business metrics or Save report (`failed`) |
+| File | n8n node | Runs after | outcome |
+|---|---|---|---|
+| `report-sent.js` | Ending: report sent | Slack: report ping | success / partial (email or Slack failed) |
+| `already-sent.js` | Ending: already sent | The false output of Report is new? | skipped (logged `skipped_duplicate`) |
+| `db-failure.js` | Ending: DB failure | Error output of Get business metrics or Save report | error (+ Slack alert) |
 
 ## sub-shopify-webhook-guard/ (workflow: "SUB · Shopify Webhook Guard")
 

@@ -478,3 +478,17 @@ Plan: `docs/superpowers/plans/2026-12-08-finish-run-6b.md`.
 **Import check:** Module 6b went from 18 to 18 nodes (14 → 13 working nodes; 4 → 5 sticky notes). It was built by patching the live export, and n8n stores it with 0 differences from the build. The 10 kept nodes are unchanged apart from position, including the Groq sub-node link and both triggers.
 
 **Real run:** skipped at the user's choice, because any real run posts to Slack (the report, or the error alert) and the happy path calls Groq. The endings are covered by the unit tests and by `manual test cases/MODULE-6B-EDITOR-TESTS.md` (T1–T4, plus T5 for the schedule). Tomorrow's 09:00 run will be the first real one. The editor file's expected report was computed from the real snapshot SQL (read-only) and the real Code-node files on 8 Dec.
+
+## SUB · Finish run → Module 7 switch-over (2026-12-08)
+
+Plan: `docs/superpowers/plans/2026-12-08-finish-run-7.md`.
+
+**Unit tests:** `tests/module-7/endings.test.js` (8) replaces `logs.test.js` (7). It keeps all 7 cases, now checking `outcome` instead of `execution_status`, and adds a test for 4 more error shapes. 6 tests failed before the endings were changed; the 2 that check only the message text already passed. The full run (2, sub-workflows, 6a, 1, 6b and 7) → **198/198 pass**.
+
+**Import check:** Module 7 went from 26 to 25 nodes (22 → 20 working nodes; 4 → 5 sticky notes). It was built by patching the live export, and n8n stores it with 0 differences from the build. The 16 kept nodes are unchanged apart from position (3 triggers, the AI and its Groq link, Save report, email, Slack ping). Both error outputs (Get business metrics and Save report) go to Ending: DB failure.
+
+**Editor tests refreshed:** `manual test cases/MODULE-7-EDITOR-TESTS.md`.
+- The old T4 (30 Nov), T5 (16–22 Nov) and T8 (9 Jan 2030) periods had already been reported, so T4 is now 29 Nov, T5 is 9–15 Nov and T8 is 10 Jan 2030.
+- T1–T3 pin "Save report" as already stored, so they never send.
+- T9 now expects a real Slack alert.
+- All expected numbers were recomputed from the real metrics SQL (read-only) and the real Code-node files on 8 Dec.
