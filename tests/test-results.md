@@ -492,3 +492,19 @@ Plan: `docs/superpowers/plans/2026-12-08-finish-run-7.md`.
 - T1–T3 pin "Save report" as already stored, so they never send.
 - T9 now expects a real Slack alert.
 - All expected numbers were recomputed from the real metrics SQL (read-only) and the real Code-node files on 8 Dec.
+
+## SUB · Finish run → Module 2a switch-over (2026-12-08): the rollout is complete
+
+Plan: `docs/superpowers/plans/2026-12-08-finish-run-2a.md`.
+
+**Unit tests:** `tests/module-2/endings-2a.test.js` (7) replaces `logs-2a.test.js`. It keeps all 7 cases and checks `outcome` instead of `execution_status`. 3 tests failed before the endings were changed; the 4 that check only the message text already passed. The full run (2, sub-workflows, 6a, 1, 6b and 7) → **198/198 pass**.
+
+**Import check:** Module 2a stayed at 19 nodes (15 → 14 working nodes; 4 → 5 sticky notes). It was built by patching the live export, and n8n stores it with 0 differences from the build. The 11 kept nodes are unchanged apart from position, including the bge-m3 embeddings and loader links. All 5 error outputs and the false output of "All chunks stored?" go to Ending: failure.
+
+**Real run:** none. Every run clears and rewrites the protected `support_kb`. Qdrant still holds 39 points after the import.
+
+**Editor tests updated:** `manual test cases/MODULE-2A-EDITOR-TESTS.md`. T4–T6 now expect a real Slack alert. Their alert texts were computed with the real `failure.js` and SUB · Finish run's `01-prepare.js`; T4's alert shows only the first line, so the long SQL text in that error is left out.
+
+**READMEs:** Module 2a now has its sections in `code-nodes/README.md` and `workflows/README.md` (they were missing).
+
+**SUB · Finish run is now used by all 6 modules:** 2b, 6a, 1, 6b, 7 and 2a.

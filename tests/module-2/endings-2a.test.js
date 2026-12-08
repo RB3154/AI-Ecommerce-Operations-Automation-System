@@ -1,10 +1,11 @@
 'use strict';
-// Tests for code-nodes/module-2a-build-knowledge-base/log-entries/*.js
+// Tests for code-nodes/module-2a-build-knowledge-base/endings/*.js (replaces logs-2a.test.js). A manual run: no
+// reply fields, no delivery to mark; each ending outputs `outcome` for SUB · Finish run, which sets execution_status.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { runCodeNode } = require('../module-7/harness');
 
-const DIR = 'code-nodes/module-2a-build-knowledge-base/log-entries/';
+const DIR = 'code-nodes/module-2a-build-knowledge-base/endings/';
 const chunks = [
   { source_type: 'policy', chunk_id: 'policy:returns:1' },
   { source_type: 'policy', chunk_id: 'policy:returns:2' },
@@ -19,7 +20,8 @@ test('rebuilt: success with chunk counts taken from "Build chunks" (code, not th
   });
   assert.equal(row.workflow_name, 'knowledge-base');
   assert.equal(row.event_type, 'manual/rebuild');
-  assert.equal(row.execution_status, 'success');
+  assert.equal(row.outcome, 'success');
+  assert.equal('execution_status' in row, false);
   assert.equal(row.execution_reference, '900');
   assert.equal(row.error_message, null);
   assert.deepEqual(row.details, { collection: 'support_kb', chunks: 3, policy_chunks: 2, product_chunks: 1,
@@ -27,13 +29,14 @@ test('rebuilt: success with chunk counts taken from "Build chunks" (code, not th
   assert.equal(row.event_row_id, null);
 });
 
-test('failure: failed with the error message, says which step failed', async () => {
+test('failure: error (Slack alert, then log), says which step failed, says which step failed', async () => {
   const [row] = await runCodeNode(DIR + 'failure.js', {
     input: [{ message: 'connect ECONNREFUSED ollama:11434' }],
     // "Clear old vectors" ran too, so the failure came after the clear (insert/count)
     nodes: { 'Build chunks': { all: chunks }, 'Clear old vectors': { json: { result: true } } },
   });
-  assert.equal(row.execution_status, 'failed');
+  assert.equal(row.outcome, 'error');
+  assert.equal('execution_status' in row, false);
   assert.equal(row.error_message, 'Knowledge base rebuild failed while embedding/storing: connect ECONNREFUSED ollama:11434');
   assert.equal(row.details.collection, 'support_kb');
 });
@@ -75,7 +78,8 @@ test('failure: Qdrant holds fewer points than chunks prepared → failed, with b
   // input is the reply of "Count stored points" sent down the false branch of "All chunks stored?"
   const [row] = await runCodeNode(DIR + 'failure.js', {
     input: [{ result: { count: 0 }, status: 'ok', time: 0.001 }], nodes: cleared });
-  assert.equal(row.execution_status, 'failed');
+  assert.equal(row.outcome, 'error');
+  assert.equal('execution_status' in row, false);
   assert.equal(row.error_message,
     'Knowledge base rebuild failed while verifying storage: Qdrant holds 0 points, expected 3');
   assert.deepEqual(row.details, { collection: 'support_kb', chunks_prepared: 3, points_stored: 0, embedding_model: 'bge-m3' });

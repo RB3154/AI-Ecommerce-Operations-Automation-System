@@ -28,6 +28,24 @@ To use a file: open the matching node in n8n, select all of its code, and paste 
 | `duplicate-order.js` | Ending: duplicate order | New order? (false) | skipped | 200 | completed |
 | `processed.js` | Ending: processed | Slack: new order | success / partial (email or Slack failed) | already sent by Respond 200 Accepted | completed (a retry must not send a second email) |
 
+## module-2a-build-knowledge-base/ (workflow: "Module 2a · Build Knowledge Base")
+
+Starts from **Rebuild knowledge base** (Manual Trigger). It rebuilds the Qdrant collection `support_kb` (bge-m3, 1024 dimensions, Cosine) that Module 2b's assistant searches. Price and stock are never stored there; 2b reads them live from Postgres.
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-get-knowledge-sources.sql` | Get knowledge sources | Postgres | One row per source: policies from `knowledge_documents`, plus active product texts (no price or stock) |
+| `02-build-chunks.js` | Build chunks | Code | One chunk per policy section and one per product, each with `source_type`, `slug`, `product_id`, `title` and `chunk_id` |
+
+Configured in the workflow itself (no file): **Check Ollama ready** (guard 1: Ollama must answer before anything is deleted), **Clear old vectors**, **Insert into Qdrant** (with Embeddings Ollama bge-m3 and the chunk loader), **Count stored points** and **All chunks stored?** (guard 2: one point per chunk).
+
+`endings/`: one Code node per way a run ends. Each outputs `outcome` and the log fields for **SUB · Finish run**. There are no reply fields (a manual run) and no delivery to mark. Tests: `node --test tests/module-2/endings-2a.test.js`.
+
+| File | n8n node | Runs after | outcome |
+|---|---|---|---|
+| `rebuilt.js` | Ending: rebuilt | All chunks stored? (true) | success (chunk counts come from Build chunks) |
+| `failure.js` | Ending: failure | The error output of any of the 5 steps, or All chunks stored? (false) | error (+ Slack alert): names the step, e.g. "checking Ollama (nothing deleted)" or "verifying storage" |
+
 ## module-2b-ai-customer-support/ (workflow: "Module 2b · AI Customer Support")
 
 Starts from **Support message received** (Webhook `POST /webhook/support/message`, header `X-Support-Secret`). Tests are in `tests/module-2/` (`node --test "tests/module-2/*.test.js"`); `tests/module-2/send_support.py` sends a test message.

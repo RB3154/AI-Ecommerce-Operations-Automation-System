@@ -1,9 +1,9 @@
-// Log entry: failure. Fed by four places:
+// Ending: failure. → SUB · Finish run (error: Slack alert first, then log). Fed by four places:
 //   1. Error output of "Get knowledge sources"   → step "reading sources"
 //   2. Error output of "Check Ollama ready"       → step "checking Ollama (nothing deleted)"
 //   3. Error output of "Clear old vectors" / "Insert into Qdrant" / "Count stored points" → "embedding/storing"
 //   4. False branch of "All chunks stored?"       → step "verifying storage" (Qdrant holds fewer points than chunks)
-// After step 3 or 4 the old collection may be gone, so this must be visible in the logs.
+// After step 3 or 4 the old collection may be gone, so a person must be told (Slack alert) and it must be in the logs.
 const e = $input.first().json;
 
 // Which nodes ran? In n8n, $('X').all() throws when X hasn't run in this execution.
@@ -36,7 +36,7 @@ return [{
   json: {
     workflow_name: 'knowledge-base',
     event_type: 'manual/rebuild',
-    execution_status: 'failed',
+    outcome: 'error',
     execution_reference: $execution.id,
     error_message: `Knowledge base rebuild failed while ${step}: ${message ?? reason}`,
     details,

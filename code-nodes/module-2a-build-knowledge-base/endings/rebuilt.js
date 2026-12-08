@@ -1,4 +1,4 @@
-// Log entry: rebuilt. Runs after "Insert into Qdrant" succeeded.
+// Ending: rebuilt. Runs on the true output of "All chunks stored?" (Qdrant holds one point per chunk). → SUB · Finish run.
 // The counts come from "Build chunks" (code), never from an AI.
 const chunks = $('Build chunks').all().map((i) => i.json);
 const count = (type) => chunks.filter((c) => c.source_type === type).length;
@@ -7,7 +7,7 @@ return [{
   json: {
     workflow_name: 'knowledge-base',
     event_type: 'manual/rebuild',
-    execution_status: 'success',
+    outcome: 'success',
     execution_reference: $execution.id,
     error_message: null,
     details: {
