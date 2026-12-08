@@ -17,16 +17,16 @@ To use a file: open the matching node in n8n, select all of its code, and paste 
 | `06-build-confirmation-email.js` | Build confirmation email | Code | Builds the email subject, HTML and text from the order data (never from the AI) |
 | `07-prepare-slack-message.js` | Prepare Slack message | Code | Builds the team's Slack summary, including whether the email was sent |
 
-`log-entries/`: one Code node per ending of the workflow, each building the row for **SUB · Log Automation Event**:
+`endings/`: one Code node per way a run ends. Each outputs `outcome` and the log fields for **SUB · Finish run**, keeping the webhook-guard fields (`event_row_id`, `event_status`). Each one except `processed` also outputs the reply (`status_code`, `body`) for the shared **Reply** node. Tests: `node --test tests/module-1/*.test.js`.
 
-| File | n8n node | Runs after |
-|---|---|---|
-| `rejected.js` | Log entry: rejected | Respond 401 Unauthorized |
-| `duplicate-webhook.js` | Log entry: duplicate webhook | Respond 200 (duplicate) |
-| `invalid-payload.js` | Log entry: invalid payload | Respond 400 Bad Request |
-| `db-failure.js` | Log entry: DB failure | Respond 500 (retry later) |
-| `duplicate-order.js` | Log entry: duplicate order | Respond 200 (order already stored) |
-| `processed.js` | Log entry: processed | Slack: new order |
+| File | n8n node | Runs after | outcome | Reply | Delivery marked |
+|---|---|---|---|---|---|
+| `duplicate-webhook.js` | Ending: duplicate webhook | Route by verdict (duplicate) | skipped | 200 | unchanged |
+| `rejected.js` | Ending: rejected | Route by verdict (rejected) | rejected | 401 | not recorded |
+| `invalid-payload.js` | Ending: invalid payload | Payload valid? (false) | rejected | 400 | failed |
+| `db-failure.js` | Ending: DB failure | Save customer + order (error output) | error (+ Slack alert) | 500 | failed (Shopify's retry is let through) |
+| `duplicate-order.js` | Ending: duplicate order | New order? (false) | skipped | 200 | completed |
+| `processed.js` | Ending: processed | Slack: new order | success / partial (email or Slack failed) | already sent by Respond 200 Accepted | completed (a retry must not send a second email) |
 
 ## module-2b-ai-customer-support/ (workflow: "Module 2b · AI Customer Support")
 

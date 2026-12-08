@@ -1,4 +1,4 @@
-// Log entry: duplicate order. Runs after "Respond 200 (order already stored)".
+// Ending: duplicate order. Runs on the false output of "New order?". → "Reply" (200) → SUB · Finish run.
 // Same Shopify order arrived again (with a new webhook ID). Nothing was stored twice.
 const v = $('Validate & normalise order').first().json;
 const g = v.guard || {};
@@ -8,7 +8,7 @@ return [{
   json: {
     workflow_name: 'order-management',
     event_type: 'orders/create',
-    execution_status: 'skipped_duplicate',
+    outcome: 'skipped',
     execution_reference: $execution.id,
     error_message: null,
     details: {
@@ -19,5 +19,7 @@ return [{
     },
     event_row_id: g.event_row_id ?? null,
     event_status: 'completed',
+    status_code: 200,
+    body: { status: 'duplicate_order', order_number: v.order.order_number },
   },
 }];

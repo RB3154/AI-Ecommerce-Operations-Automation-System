@@ -445,3 +445,23 @@ Plan: `docs/superpowers/plans/2026-12-09-finish-run-6a.md`.
 **Not run for real** (they post to Slack or need a broken database): the DB-failure alert, the low-stock alert and Slack failing. These are covered by the unit tests and the editor tests in `manual test cases/MODULE-6A-EDITOR-TESTS.md` (T2, T3, T8).
 
 **Also on 2026-12-08:** Module 2b's canvas was re-laid out on a grid (positions and sticky notes only; n8n's stored copy has 0 differences in parameters and connections). Re-published by the user and exported.
+
+## SUB · Finish run → Module 1 switch-over (2026-12-08)
+
+Plan: `docs/superpowers/plans/2026-12-08-finish-run-module-1.md`.
+
+**Unit tests:** `tests/module-1/endings.test.js` (9, Module 1's first unit tests; all 9 failed before the endings were changed). The full run `node --test "tests/module-2/*.test.js" tests/sub-workflows/finish-run.test.js tests/module-6a/*.test.js tests/module-1/*.test.js` → **140/140 pass**.
+- Each early ending's outcome, reply code and body. The bodies are word for word the old Respond nodes' bodies.
+- The guard fields: duplicate webhook and rejected leave `processed_events` alone; invalid payload and DB failure mark the delivery `failed`; duplicate order and processed mark it `completed`.
+- DB failure: reads 4 error shapes.
+- Processed: all fine → success; email failed, Slack failed, or both → partial, with the delivery still `completed`.
+
+**Import check:** Module 1 went from 41 to 33 nodes (26 working nodes and 7 sticky notes). It was built by patching the live export, and n8n stores it with 0 differences from the build. The 18 kept nodes are unchanged apart from position, including the Groq sub-node link.
+
+**Real run** (user approved; no email, no Slack, no AI): a repeat of stored order #1008 (customer Aditya Rao, same details) with the new delivery id `test-1-finish-run-01`.
+- Reply: `HTTP 200 {"status":"duplicate_order","order_number":"#1008"}`.
+- Executions: 325 Module 1 → 326 SUB · Shopify Webhook Guard → 327 SUB · Finish run (Result `{"logged":true,"alerted":false}`) → 328 SUB · Log Automation Event.
+- `automation_logs` id 70: `order-management`, execution 325, `skipped_duplicate`. `processed_events` `test-1-finish-run-01`: `completed`.
+- Orders (55) and customers (8) are unchanged, and Aditya's name and phone are unchanged.
+
+**Not run for real** (they send email, post to Slack or use Groq): the happy path, the DB-failure alert, and the email or Slack failing. These are covered by the unit tests and `manual test cases/MODULE-1-EDITOR-TESTS.md` (T1, T6, T7, T8).

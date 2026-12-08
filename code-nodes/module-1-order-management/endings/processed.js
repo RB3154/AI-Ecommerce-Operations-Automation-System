@@ -1,4 +1,5 @@
-// Log entry: processed. Runs after "Slack: new order" (the happy path).
+// Ending: processed. Runs after "Slack: new order" (the happy path). Shopify was already answered by
+// "Respond 200 Accepted", so there are no reply fields and this goes straight to SUB · Finish run.
 // success = order saved, email + Slack fine. partial = order saved, but the email or Slack failed.
 const v = $('Validate & normalise order').first().json;
 const o = v.order;
@@ -15,7 +16,7 @@ return [{
   json: {
     workflow_name: 'order-management',
     event_type: 'orders/create',
-    execution_status: problems.length ? 'partial' : 'success',
+    outcome: problems.length ? 'partial' : 'success',
     execution_reference: $execution.id,
     error_message: problems.length ? problems.join('; ') : null,
     details: {
@@ -35,5 +36,7 @@ return [{
     // (marking it failed would let a Shopify retry send a second confirmation).
     event_row_id: g.event_row_id ?? null,
     event_status: 'completed',
+    status_code: null,             // the reply was already sent
+    body: null,
   },
 }];
