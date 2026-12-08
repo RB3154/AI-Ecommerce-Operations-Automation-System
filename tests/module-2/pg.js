@@ -17,13 +17,18 @@ function stripQuery(sql) {
   return lines.join('\n').trim().replace(/;\s*$/, '');
 }
 
+// A param can also be { sql: '(SELECT ...)' }: inserted as written, for values that only exist inside the
+// test's transaction (for example the id of a row the setup just inserted).
 function literal(v) {
   if (v === null || v === undefined) return 'NULL';
+  if (typeof v === 'object' && typeof v.sql === 'string') return v.sql;
   if (typeof v === 'number') return String(v);
   return `'${String(v).replace(/'/g, "''")}'`;
 }
 
-function queryFile(relPath, { params = [], setup = '' } = {}) {
+// after (optional): a SELECT run after the query, still inside the same transaction, to check what the
+// query changed. Then the result is { rows, after } instead of just rows.
+function queryFile(relPath, { params = [], setup = '', after = '' } = {}) {
   let q = stripQuery(fs.readFileSync(path.join(ROOT, relPath), 'utf8'));
   // replace $N from the highest number down, so $1 never eats the start of $10
   for (let i = params.length; i >= 1; i--) q = q.split(`$${i}`).join(literal(params[i - 1]));
@@ -32,14 +37,17 @@ function queryFile(relPath, { params = [], setup = '' } = {}) {
     'BEGIN;',
     setup,
     // ::jsonb::text prints the whole result on one line (json_agg alone puts line breaks between rows)
-    `SELECT coalesce(json_agg(t), '[]')::jsonb::text FROM (${q}) t;`,
+    // a data-changing query (INSERT ... RETURNING) can't sit in FROM (...), so it runs in a WITH clause
+    `WITH t AS (${q}) SELECT coalesce(json_agg(t), '[]')::jsonb::text FROM t;`,
+    after ? `SELECT coalesce(json_agg(a), '[]')::jsonb::text FROM (${after.replace(/;\s*$/, '')}) a;` : '',
     'ROLLBACK;',
   ].join('\n');
   const out = execFileSync('docker', ['compose', 'exec', '-T', 'postgres', 'sh', '-c',
     'PGPASSWORD="$ECOMMERCE_DB_PASSWORD" psql -h localhost -U ecommerce_app -d ecommerce -q -At -f -'],
   { cwd: ROOT, input: script, encoding: 'utf8', env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
-  const line = out.trim().split('\n').filter((l) => l.startsWith('[')).pop();
-  return JSON.parse(line);
+  const lines = out.trim().split('\n').filter((l) => l.startsWith('['));
+  if (after) return { rows: JSON.parse(lines[lines.length - 2]), after: JSON.parse(lines[lines.length - 1]) };
+  return JSON.parse(lines[lines.length - 1]);
 }
 
 module.exports = { queryFile };

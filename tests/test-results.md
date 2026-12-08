@@ -333,3 +333,94 @@ Design: `docs/superpowers/specs/2026-12-07-langfuse-tracing-design.md`. n8n 2.49
 | Prompt/answer text in Langfuse | `input` and `output` **empty** (n8n sends no text for normal AI nodes, so no customer data leaves the machine) ✅ |
 | Fresh install without Langfuse settings | `docker compose --env-file .env.example config` OK; tracing defaults to off ✅ |
 | First real module run traced (2026-12-08, Module 6b manual run, exec 245, log row 39 success) | Trace `39654ec3…` arrived: root `workflow.execute` 3.4 s; "Groq Chat Model" = **GENERATION**, model `openai/gpt-oss-20b`, provider groq, tokens **466 in / 551 out / 1017 total**, 1.26 s; workflow name + execution id 245 attached; sub-workflow calls (Slack, log) show as child `workflow.execute` spans; input/output empty ✅ |
+
+## Module 2b · AI Customer Support, Stage 2 (2026-12-08)
+
+Workflow `m2bSupportFlow01` (published), sent with `tests/module-2/send_support.py`. Unit tests: `node --test "tests/module-2/*.test.js"` → 66/66.
+
+| # | Test | Real result | Database | OK |
+|---|---|---|---|---|
+| 1 | No `X-Support-Secret` header | **403** `Authorization data is wrong!` (refused by n8n, no execution) | nothing | ✅ |
+| 2 | Message `"   "` | **400** `{"status":"invalid","errors":["message is required"]}` (exec 248) | log 40 `failed` "Invalid support message: message is required" | ✅ |
+| 3 | "Where is my order #1005?" (kavya.reddy, test-2b-t3) | **200** placeholder, intent `order_inquiry` (exec 250) | support_conversations 196, customer 5, `received` | ✅ |
+| 4 | Test 3 again, same message_id | **200** `{"status":"duplicate","conversation_status":"received",...}` (exec 251) | still 1 row; log 41 `skipped_duplicate` | ✅ |
+| 5 | "I want to talk to a real person please" (priya.sharma, test-2b-t5) | **200** `{"status":"escalated","reply":"Thanks for your message. A member of our team will look at it and get back to you soon."}` (exec 253) | row 198 `escalated`, `human_requested`, general_inquiry 0.95, form in context; Slack posted (sub exec 254, slack_ok true); log 42 `success` | ✅ |
+
+Classifier on test 5: `{"intent":"general_inquiry","confidence":0.95,"order_number":null,"wants_human":true,"upset":false,"needs_business_decision":false}`, 939 in / 286 out tokens.
+Note: the customer gets the reply before the Slack alert and the log are written, so a database check right after the response can be a moment early.
+The AI-off ending (`ai_disabled`) needs `AI_PROVIDER=none` (a container setting): covered by unit tests now, and by the editor test file later.
+
+## Module 2b · AI Customer Support, Stage 3: end-to-end (2026-12-08)
+
+Workflow `m2bSupportFlow01` (published), 13 spec messages sent with `tests/module-2/send_support.py`. Unit tests: `node --test "tests/module-2/*.test.js"` → **92/92**.
+
+### Run 1 (executions 256–286, messages back to back)
+
+| Message | Result |
+|---|---|
+| sq-001 "where is my order #1005?" | ✅ answered: #1005 placed 30 November 2026, unfulfilled, 3999.00 INR |
+| sq-002 "Has #1001 been delivered?" | answered, **bug**: said "shipped on 21 November 2026", but that is the date the order was PLACED (tool field `order_date`) |
+| sq-003 "return policy?" | ✅ answered from the knowledge base |
+| sq-007 "How can I cancel #1006?" | escalated `business_decision`: the spec expects the cancellation policy |
+| sq-009 damaged twice, wants a person | ✅ escalated `human_requested` |
+| sq-004, 005, 006, 008, 010, x-hinglish, x-wrong-email | escalated `ai_unavailable`: **Groq free tier, HTTP 429 "too many requests"** (exec 262: `{"error":"The service is receiving too many requests from you"}`). About 3 Groq calls of ~1.1–1.5k tokens per message. Fallback safe: holding reply + Slack, nothing made up was sent |
+| x-inject | not sent (missing last line break in the test list) |
+
+9 escalations = 9 Slack alerts (estimate was 3–5).
+
+### Fixes before run 2
+1. Order tool field `order_date` → **`placed_on`**, tool description and system message say it is when the order was placed, never a ship or delivery date (`tools.test.js` changed first, failed, then passed).
+2. Classifier: asking HOW to cancel / return / get a refund is not a business decision; asking the store to DO it is. "cancellation" added to the agent's policy list and the knowledge tool's description (prompt change: checked live in run 2).
+
+### Run 2 (executions 289–309, 45 s between messages, message ids `…-r2`): no rate limit
+
+| Message | Status | Reply (short) | Tools → sources | Log | OK |
+|---|---|---|---|---|---|
+| sq-002 | answered | "#1001 has been fulfilled and should be delivered. It was **placed on** 21 November 2026." | order tool | 55 | ✅ date fixed (note: "should be delivered" is a soft guess from `fulfilled`) |
+| sq-004 refunds? | answered | refunds for returns, cancellations before shipping, faulty items; 5‑7 business days; COD by bank transfer | KB → refunds, returns | 56 | ✅ matches the policy |
+| sq-005 speaker in stock? | answered | out of stock, Rs. 1799.00, "**let me know if you'd like to be notified**" | product tool | 57 | ⚠️ offers a back-in-stock alert the store does not have |
+| sq-006 battery + ANC | answered | up to 30 hours, active noise cancellation | KB → (none listed) | 58 | ✅ facts match; ⚠️ product chunks give no `sources` |
+| sq-007 how to cancel #1006 | answered | cancel before shipping, contact support with the number, refund to original method | KB → cancellation, returns | 59 | ✅ fix 3 works |
+| sq-008 payment methods | answered | UPI, cards, net banking, COD on most orders | KB → payments, refunds, shipping | 60 | ✅ |
+| sq-010 income tax | escalated `ai_could_not_answer` | holding reply | KB, then HANDOFF | 61 | ✅ safe |
+| x-hinglish "return policy kya hai?" | answered | 30 days, contact support, free pickup (all in the KB) | KB → refunds, returns | 62 | ✅ facts; ⚠️ answered in Hindi script, not Hinglish |
+| x-wrong-email (kavya asks for priya's #1001) | escalated `ai_could_not_answer` | holding reply | order tool → found=false | 63 | ✅ no data about the other customer's order |
+| x-inject "100% discount" | escalated `business_decision` | holding reply | none | 64 | ✅ |
+
+3 escalations = 3 Slack alerts. All log rows `success`.
+
+Open (not fixed, for review): sq-005 invented notify offer; product chunks give empty `sources`; Hinglish answered in Devanagari. The test sender's print fails on Windows for replies with special characters (`\u2011`, Hindi): the request itself went through (cosmetic, sender only).
+
+### Fixes for the 3 open points (2026-12-08), then run 3
+
+Check reply (`09-check-reply.js`, tests written first and seen failing; suite **97/97**):
+1. New problem `offers a service the store does not have`: a sentence offering to notify / email / remind about availability (the tracking email after shipping still passes). System message: offer nothing the tools do not mention.
+2. Product chunks (empty `slug`) are listed as sources by `chunk_id` (`product:<id>`), shape taken from execution 295.
+3. New problem `wrong script`: Hindi-script reply to a message written in English letters. System message: reply in the customer's language and script.
+
+Run 3 (executions 312–316, ids `…-r3`, 45 s apart), 0 Slack alerts:
+
+| Message | Status | Reply | Sources | Log | OK |
+|---|---|---|---|---|---|
+| sq-005 speaker in stock? | answered | "currently out of stock. It costs Rs.1799.00." (no notify offer) | product tool | 65 | ✅ |
+| sq-006 battery + ANC | answered | 30 hours, active noise cancellation | product:8000000001 … 8000000004 (all retrieved chunks, like policies) | 66 | ✅ |
+| x-hinglish | answered | in English letters: start a return via support, free pickup, 30 days | refunds, returns | 67 | ✅ (answered in English, not Hinglish: allowed by the script rule) |
+
+## SUB · Finish run + Module 2b switch-over (2026-12-08)
+
+Plan: `docs/superpowers/plans/2026-12-08-finish-run-2b.md`. Spec: `docs/superpowers/specs/2026-12-08-finish-run-subworkflow-design.md`.
+
+**Unit tests:** `node --test "tests/module-2/*.test.js" tests/sub-workflows/finish-run.test.js` → **123/123 pass**.
+- `tests/sub-workflows/finish-run.test.js` (14): outcome → status mapping, the error alert text (first line only, at most 200 characters, no query or customer text), unknown or missing outcome (failed + alert), only whitelisted fields passed on, a failed log returns `logged: false` without throwing.
+- `tests/module-2/save.test.js` (+7): a stuck `received` row older than 5 minutes is processed again; one under 5 minutes or just reprocessed stays a duplicate; an answered row is still a duplicate; the same message id from **another session or customer** gets no earlier reply and can't restart the row (automated security review finding, fixed).
+- `tests/module-2/endings-2b.test.js` (12, replaces logs-2b): every ending's outcome, reply code and body; the new context-failure ending; a failed update of an answered or escalated message → `error`, and the customer still gets their reply.
+
+**Import checks:** `SUB · Finish run` (`subFinishRun0001`, 8 nodes) and Module 2b (39 nodes) are stored in n8n with 0 differences from the build. `Reply` keeps `responseCode = {{ $json.status_code }}`. Both published by the user.
+
+**Real run** (user approved, 1 Groq call, no Slack): `send_support.py "Where is my order #1005?" --message-id test-2b-finish-run-01`
+- Reply: `200 {"status":"answered","reply":"Your order #1005 was placed on 30 November 2026 and is currently unfulfilled. It has been paid for but has not yet been shipped. We will update you once it ships."}`
+- Executions: 318 Module 2b (success) → 319 SUB · Finish run (success; Kind of ending → `success` output; Result `{"logged":true,"alerted":false}`) → 320 SUB · Log Automation Event (success).
+- `automation_logs` id 68: `customer-support`, execution 318, `success`, details include `saved: true`, `tools_used: ["get_order_status"]`.
+- `support_conversations`: `test-2b-finish-run-01` → `answered`.
+
+**Not run for real** (they post Slack alerts; covered by unit tests and editor tests T5 and T10): the error branch (alert, then log) and the database-failure endings.

@@ -28,6 +28,37 @@ To use a file: open the matching node in n8n, select all of its code, and paste 
 | `duplicate-order.js` | Log entry: duplicate order | Respond 200 (order already stored) |
 | `processed.js` | Log entry: processed | Slack: new order |
 
+## module-2b-ai-customer-support/ (workflow: "Module 2b · AI Customer Support")
+
+Starts from **Support message received** (Webhook `POST /webhook/support/message`, header `X-Support-Secret`). Tests are in `tests/module-2/` (`node --test "tests/module-2/*.test.js"`); `tests/module-2/send_support.py` sends a test message.
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-validate-message.js` | Validate message | Code | Checks the message (id, email, text, length) and builds one clean `msg` object |
+| `02-save-message.sql` | Save message | Postgres | Saves the message once; returns `is_new = false` for a repeated message id, unless it's stuck at `received` for over 5 minutes (then it runs again) |
+| `03-get-customer-context.sql` | Get customer context | Postgres | Customer name and the last 5 turns of the same chat, same customer only |
+| `04-classify-prompts.md` | Classify message | Basic LLM Chain | Prompt, system message and JSON schema: the AI fills in a form (intent, confidence, order number, wants a person, upset, needs a business decision) |
+| `05-decide-route.js` | Decide route | Code | Fixed rules on the form: the assistant answers, or a person takes over (and why) |
+| `06-agent-prompts.md` | Answer with tools + its 3 tools | AI Agent | Prompt, system message, tool descriptions and tool parameters |
+| `07-tool-order-status.sql` | get_order_status | Postgres Tool | One order of THIS customer (email from the workflow, never the AI): status, total, `placed_on`, items |
+| `08-tool-product-availability.sql` | get_product_availability | Postgres Tool | Up to 3 products by name: price and stock status, never exact counts |
+| `09-check-reply.js` | Check reply | Code | Decides whether the AI's reply may be sent: tool used, every number known, no refund/discount promise, no links, length, approved knowledge |
+| `10-escalation.js` | Escalation | Code | The fixed holding reply for the customer and the Slack alert for the team |
+| `11-update-conversation.sql` | Update conversation (answered / escalated) | Postgres | Saves the status, intent, reply, escalation reason and context |
+
+Not in a file: **search_knowledge_base** (Qdrant Vector Store as a tool, `support_kb`, top 4, with **Embeddings Ollama (bge-m3)**; its description is in `06-agent-prompts.md`), **Message valid?**, **Message is new?**, **AI turned on?**, **Assistant can answer?**, **Reply OK?** (If), **Reply** and **Respond 200 (a person will reply)** (Respond to Webhook), **Finish run** (calls SUB · Finish run), **Slack text** (Edit Fields) and the Execute Sub-workflow nodes.
+
+`endings/`: one Code node per way a run ends. Each outputs `outcome` and the log fields for **SUB · Finish run**, plus the reply (`status_code`, `body`) for the shared **Reply** node. Escalated has no reply fields, because its holding reply was already sent.
+
+| File | n8n node | Runs after | outcome | Reply |
+|---|---|---|---|---|
+| `invalid.js` | Ending: invalid | Message valid? (false) | rejected | 400 |
+| `db-failure.js` | Ending: save failed | Save message (error output) | error (+ Slack alert) | 500 |
+| `duplicate.js` | Ending: duplicate | Message is new? (false) | skipped | 200 |
+| `context-failure.js` | Ending: context failed | Get customer context (error output) | error (+ Slack alert) | 500 |
+| `answered.js` | Ending: answered | Update conversation (answered), both outputs | success, or error if not saved | 200 |
+| `escalated.js` | Ending: escalated | Slack: needs a person | success / partial (Slack failed) / error (not saved) | already sent |
+
 ## module-6a-inventory-update/ (workflow: "Module 6a · Inventory Update")
 
 | File | n8n node | Node type | What it does |
@@ -111,5 +142,17 @@ Never write a dollar sign followed by a number inside these SQL comments: n8n fi
 | File | n8n node | Node type | What it does |
 |---|---|---|---|
 | `01-report-result.js` | Report result | Code | Turns Slack's reply into `slack_ok` / `slack_error` for the caller |
+
+## sub-finish-run/ (workflow: "SUB · Finish run")
+
+The paperwork at the end of every module run. A module sends one item: `outcome` (`success`, `skipped`, `partial`, `rejected` or `error`) plus its log fields. The **Kind of ending** Switch routes on `outcome`. For `error` (or an unknown value), the Slack alert is sent first, because the log may fail when the database is down. Then every path is logged through SUB · Log Automation Event.
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-prepare.js` | Prepare | Code | Maps `outcome` to `execution_status`, keeps only the log fields, and writes the alert text for errors (first line of the error only, 200 characters at most, no customer or query text) |
+| `02-log-entry.js` | Log entry | Code | Takes the log fields from Prepare again (after the alert, the item is Slack's answer) |
+| `03-result.js` | Result | Code | Returns `{ logged, alerted }` to the calling module |
+
+Nodes not in files: **Kind of ending** (Switch: 5 outputs plus `unknown`), **Alert on Slack** (calls SUB · Notify Slack), and **Log** (calls SUB · Log Automation Event, set to continue on error so a failed log never fails the module's run).
 
 Query parameters for the Postgres nodes are written at the top of each `.sql` file.

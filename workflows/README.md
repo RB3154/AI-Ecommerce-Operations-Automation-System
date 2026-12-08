@@ -13,6 +13,7 @@ workflows/
 | File | n8n workflow | ID | Trigger | Calls |
 |---|---|---|---|---|
 | `module-1-order-management.json` | Module 1 · Order Management | `BXXFRoAGW2ISqNjw` | Webhook `POST /webhook/shopify/orders-create` | Guard, Notify Slack, Log |
+| `module-2b-ai-customer-support.json` | Module 2b · AI Customer Support | `m2bSupportFlow01` | Webhook `POST /webhook/support/message` (header `X-Support-Secret`) | Notify Slack, Log; reads Qdrant `support_kb` + Ollama `bge-m3` |
 | `module-6a-inventory-update.json` | Module 6a · Inventory Update | `7utvIInyxWOTKjfS` | Webhook `POST /webhook/shopify/inventory-levels-update` | Guard, Notify Slack, Log |
 | `module-6b-daily-inventory-report.json` | Module 6b · Daily Inventory Report | `8Fo5Dhrh85jF2IyT` | Schedule, every day 09:00 (Asia/Kolkata); also a manual "Run now" trigger | Notify Slack, Log |
 | `module-7-business-report.json` | Module 7 · Business Report | `m7BizReportFlow1` | Schedule, every day 09:15 (daily) and Monday 09:30 (weekly), Asia/Kolkata; also "Run now" | Notify Slack, Log; sends email via Mailpit SMTP |
@@ -24,6 +25,7 @@ workflows/
 | `sub-shopify-webhook-guard.json` | SUB · Shopify Webhook Guard | `MAIbciX6PaG4JlFj` | Verifies the Shopify signature and catches repeated deliveries; answers `process`, `duplicate` or `rejected` |
 | `sub-log-automation-event.json` | SUB · Log Automation Event | `MSAn7N1X66i3Jk9K` | Writes one row to `automation_logs` and marks the delivery completed or failed |
 | `sub-notify-slack.json` | SUB · Notify Slack | `P6XQfciNsSq2ISqv` | Posts a message to the Slack channel and reports `slack_ok` / `slack_error` |
+| `sub-finish-run.json` | SUB · Finish run | `subFinishRun0001` | End of every module run: a Switch on `outcome` logs the ending, and for errors alerts Slack first. Calls SUB · Notify Slack and SUB · Log Automation Event, so import and publish it after those two |
 
 ## Importing
 
