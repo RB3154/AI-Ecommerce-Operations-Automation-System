@@ -90,12 +90,12 @@ Starts from **Every day at 09:00** (Schedule Trigger) or **Run now (manual test)
 | `04-check-ai-summary.js` | Check AI summary (or fallback) | Code | Rejects AI text with digits, money, links or markup and uses a code-written summary instead |
 | `05-build-slack-report.js` | Build Slack report | Code | Builds the daily report from the SQL numbers plus the checked summary |
 
-`log-entries/`:
+`endings/`: one Code node per way a run ends. Each outputs `outcome` and the log fields for **SUB · Finish run**. There are no reply fields (6b runs on a schedule) and no delivery to mark. Tests: `node --test tests/module-6b/*.test.js`.
 
-| File | n8n node | Runs after |
-|---|---|---|
-| `report-sent.js` | Log entry: report sent | Slack: daily report |
-| `db-failure.js` | Log entry: DB failure | Error output of Get inventory snapshot |
+| File | n8n node | Runs after | outcome |
+|---|---|---|---|
+| `report-sent.js` | Ending: report sent | Slack: daily report | success / partial (Slack failed) |
+| `db-failure.js` | Ending: DB failure | Error output of Get inventory snapshot | error (+ Slack alert) |
 
 ## module-7-business-report/ (workflow: "Module 7 · Business Report")
 

@@ -465,3 +465,16 @@ Plan: `docs/superpowers/plans/2026-12-08-finish-run-module-1.md`.
 - Orders (55) and customers (8) are unchanged, and Aditya's name and phone are unchanged.
 
 **Not run for real** (they send email, post to Slack or use Groq): the happy path, the DB-failure alert, and the email or Slack failing. These are covered by the unit tests and `manual test cases/MODULE-1-EDITOR-TESTS.md` (T1, T6, T7, T8).
+
+## SUB · Finish run → Module 6b switch-over (2026-12-08)
+
+Plan: `docs/superpowers/plans/2026-12-08-finish-run-6b.md`.
+
+**Unit tests:** `tests/module-6b/endings.test.js` (3, Module 6b's first unit tests; all 3 failed before the endings were changed). The full run (2, sub-workflows, 6a, 1 and 6b) → **143/143 pass**.
+- DB failure → `error` (Slack alert, then log), with the reason readable in 4 error shapes.
+- Report sent → success, or partial if Slack failed, with the report numbers kept in `details`.
+- No reply fields and no delivery to mark (a scheduled run).
+
+**Import check:** Module 6b went from 18 to 18 nodes (14 → 13 working nodes; 4 → 5 sticky notes). It was built by patching the live export, and n8n stores it with 0 differences from the build. The 10 kept nodes are unchanged apart from position, including the Groq sub-node link and both triggers.
+
+**Real run:** skipped at the user's choice, because any real run posts to Slack (the report, or the error alert) and the happy path calls Groq. The endings are covered by the unit tests and by `manual test cases/MODULE-6B-EDITOR-TESTS.md` (T1–T4, plus T5 for the schedule). Tomorrow's 09:00 run will be the first real one. The editor file's expected report was computed from the real snapshot SQL (read-only) and the real Code-node files on 8 Dec.

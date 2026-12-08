@@ -1,4 +1,4 @@
-// Log entry: report sent. Runs after "Slack: daily report".
+// Ending: report sent. Runs after "Slack: daily report". → SUB · Finish run (no reply: this is a scheduled run).
 // success = report built and posted. partial = report built, but Slack failed (the numbers are still in this log row).
 const f = $('Build report facts').first().json;
 const s = $('Check AI summary (or fallback)').first().json;
@@ -8,7 +8,7 @@ return [{
   json: {
     workflow_name: 'daily-inventory-report',
     event_type: 'schedule/daily',
-    execution_status: slack.slack_ok ? 'success' : 'partial',
+    outcome: slack.slack_ok ? 'success' : 'partial',
     execution_reference: $execution.id,
     error_message: slack.slack_ok ? null : `Slack report failed: ${slack.slack_error}`,
     details: {
