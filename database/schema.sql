@@ -277,6 +277,32 @@ CREATE TABLE knowledge_documents (
 );
 
 -- -----------------------------------------------------------------------------
+-- recommendation_requests (Module 5): one row per product-recommendation request
+-- external_request_id = the form's own id (UNIQUE: a resent request is never processed twice).
+-- session_id + customer_id decide who "owns" a request (a stored reply is only returned to its owner).
+-- -----------------------------------------------------------------------------
+CREATE TABLE recommendation_requests (
+  id                       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  external_request_id      TEXT NOT NULL UNIQUE,
+  session_id               TEXT NOT NULL,
+  customer_id              BIGINT REFERENCES customers (id) ON DELETE SET NULL,   -- NULL = guest
+  customer_message         TEXT NOT NULL,
+  form_fields              JSONB NOT NULL DEFAULT '{}'::jsonb,   -- optional category / budget_max from the form
+  preferences              JSONB,                                -- cleaned preferences (after the code check)
+  candidate_product_ids    BIGINT[],                             -- products.id that passed the rules
+  recommended_product_ids  BIGINT[],                             -- products.id shown to the customer
+  reply                    JSONB,                                -- the response body sent back
+  status                   TEXT NOT NULL DEFAULT 'received'
+                             CHECK (status IN ('received', 'answered', 'no_match', 'fallback', 'failed')),
+  problems                 JSONB NOT NULL DEFAULT '[]'::jsonb,   -- what the checks rejected or replaced
+  context                  JSONB NOT NULL DEFAULT '{}'::jsonb,   -- run notes, e.g. reprocessed_at
+  created_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at               TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX recommendation_requests_customer_idx ON recommendation_requests (customer_id);
+CREATE INDEX recommendation_requests_created_idx  ON recommendation_requests (created_at);
+
+-- -----------------------------------------------------------------------------
 -- Stock-status rule: ONE definition used by seed data, workflows and reports.
 -- qty <= 0 -> out_of_stock, qty <= threshold -> low_stock, otherwise in_stock
 -- -----------------------------------------------------------------------------
@@ -315,5 +341,6 @@ CREATE TRIGGER orders_updated_at          BEFORE UPDATE ON orders          FOR E
 CREATE TRIGGER return_requests_updated_at BEFORE UPDATE ON return_requests FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER abandoned_carts_updated_at BEFORE UPDATE ON abandoned_carts FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER knowledge_documents_updated_at BEFORE UPDATE ON knowledge_documents FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER recommendation_requests_updated_at BEFORE UPDATE ON recommendation_requests FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 COMMIT;

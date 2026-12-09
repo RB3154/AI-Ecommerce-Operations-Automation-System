@@ -15,6 +15,7 @@ workflows/
 | `module-1-order-management.json` | Module 1 · Order Management | `BXXFRoAGW2ISqNjw` | Webhook `POST /webhook/shopify/orders-create` | Guard, Notify Slack, Finish run |
 | `module-2a-build-knowledge-base.json` | Module 2a · Build Knowledge Base | `m2aKnowledgeBas1` | Manual "Rebuild knowledge base" (rebuilds Qdrant `support_kb` with Ollama bge-m3) | Finish run |
 | `module-2b-ai-customer-support.json` | Module 2b · AI Customer Support | `m2bSupportFlow01` | Webhook `POST /webhook/support/message` (header `X-Support-Secret`) | Notify Slack, Log; reads Qdrant `support_kb` + Ollama `bge-m3` |
+| `module-5-product-recommendations.json` | Module 5 · Product Recommendations | `m5RecommendFlw01` | Webhook `POST /webhook/product-recommendations` (header `X-Recommend-Secret`) | Finish run; reads Qdrant `support_kb` + Ollama `bge-m3` (read-only) |
 | `module-6a-inventory-update.json` | Module 6a · Inventory Update | `7utvIInyxWOTKjfS` | Webhook `POST /webhook/shopify/inventory-levels-update` | Guard, Notify Slack, Finish run |
 | `module-6b-daily-inventory-report.json` | Module 6b · Daily Inventory Report | `8Fo5Dhrh85jF2IyT` | Schedule, every day 09:00 (Asia/Kolkata); also a manual "Run now" trigger | Notify Slack, Finish run |
 | `module-7-business-report.json` | Module 7 · Business Report | `m7BizReportFlow1` | Schedule, every day 09:15 (daily) and Monday 09:30 (weekly), Asia/Kolkata; also "Run now" | Notify Slack, Finish run; sends email via Mailpit SMTP |

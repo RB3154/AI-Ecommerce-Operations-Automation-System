@@ -77,6 +77,44 @@ Not in a file: **search_knowledge_base** (Qdrant Vector Store as a tool, `suppor
 | `answered.js` | Ending: answered | Update conversation (answered), both outputs | success, or error if not saved | 200 |
 | `escalated.js` | Ending: escalated | Slack: needs a person | success / partial (Slack failed) / error (not saved) | already sent |
 
+## module-5-product-recommendations/ (workflow: "Module 5 · Product Recommendations")
+
+Starts from **Recommendation request received** (Webhook `POST /webhook/product-recommendations`, header `X-Recommend-Secret`). It answers with up to 3 real products for what the customer asked. Tests are in `tests/module-5/` (`node --test tests/module-5/*.test.js`); `tests/module-5/send_recommend.py` sends a test request. The migration for an existing database is `database/migrations/2026-12-09-module-5.sql`.
+
+Two guardrails surround the AI:
+- **Before it (SQL):** only active, in-stock products the customer doesn't own, in the right category and budget, are allowed.
+- **After it (code):** Check picks throws out made-up or extra picks and bad reasons.
+
+Prices, stock and links always come from SQL.
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-validate-request.js` | Validate request | Code | Checks the request (id, session, optional email, message, optional category and budget) and builds one clean `req` object |
+| `02-save-request.sql` | Save request | Postgres | Saves the request once. A repeated id returns `is_new = false`, plus the stored reply, but only for the same session and customer |
+| `03-get-customer-context.sql` | Get customer context | Postgres | The customer's past purchases (not refunded or voided) and the store's categories |
+| `04-extract-prompts.md` | Extract preferences | Basic LLM Chain | Prompt, system message and JSON schema: the AI fills in a form (category, budget, features, use, unsupported request) |
+| `05-clean-preferences.js` | Clean preferences | Code | Keeps only real categories, and only a budget the customer actually wrote. Form fields win over the AI |
+| `06-find-products.sql` | Find matching products | Postgres | Guardrail 1: candidates within the budget (+ near-miss % from `settings`), in stock, active, not owned. Also the cheapest product and out-of-stock matches |
+| `07-no-match.js` | Build no-match reply | Code | The "nothing found" reply from database facts only. The AI's words are never repeated (security review F1) |
+| `08-pick-top.js` | Pick top 5 | Code | Orders the candidates by meaning (the Qdrant score), or by database order if ranking failed, and labels the top 5 A–E |
+| `09-compare-prompts.md` | Compare products | Basic LLM Chain | Prompt, system message and JSON schema: the AI picks up to 3 of A–E with a reason. It sees **no prices or stock** |
+| `10-check-picks.js` | Check picks | Code | Guardrail 2: drops unknown or duplicate picks, caps over-budget picks, and replaces reasons with numbers, markup, promises or past-purchase names. Falls back if nothing valid is left |
+| `11-build-reply.js` | Build reply | Code | The reply: titles, prices, stock, links and the "₹X over your budget" label, all from SQL |
+| `12-update-request.sql` | Update request (answered / no match) | Postgres | Saves the status, preferences, candidates, picks, reply and problems on the request row |
+
+Not in a file: **Request valid?**, **Request is new?**, **AI turned on?**, **AI turned on? (compare)**, **Any matches?** (If); **Embed message** (HTTP to Ollama `bge-m3`) and **Rank by meaning** (HTTP, read-only query on Qdrant `support_kb` product cards), both set to continue on error so ranking becomes "degraded" instead of failing; the two **Groq Chat Model** and output parser nodes; **Reply** (Respond to Webhook); **Finish run** (calls SUB · Finish run).
+
+`endings/`: one Code node per way a run ends. Each outputs `outcome` and the log fields for **SUB · Finish run**, plus the reply (`status_code`, `body`) for the shared **Reply** node.
+
+| File | n8n node | Runs after | outcome | Reply |
+|---|---|---|---|---|
+| `invalid.js` | Ending: invalid | Request valid? (false) | rejected | 400 |
+| `save-failed.js` | Ending: save failed | Save request (error output) | error (+ Slack alert) | 500 |
+| `duplicate.js` | Ending: duplicate | Request is new? (false) | skipped | 200 |
+| `lookup-failed.js` | Ending: lookup failed | Get customer context / Find matching products (error output) | error (+ Slack alert) | 500 |
+| `no-match.js` | Ending: no match | Update request (no match), both outputs | success, or error if not saved | 200 |
+| `answered.js` | Ending: answered | Update request (answered), both outputs | success; partial for fallback or degraded ranking; error if not saved | 200 |
+
 ## module-6a-inventory-update/ (workflow: "Module 6a · Inventory Update")
 
 | File | n8n node | Node type | What it does |

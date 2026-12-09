@@ -70,6 +70,15 @@ To switch AI off, set `AI_PROVIDER=none` in `.env` and run `docker compose up -d
 
 No Slack yet? Save a placeholder token. Notifications then fail and the run is logged as `partial`, but orders are still processed.
 
+**`Support webhook secret`** and **`Recommendation webhook secret`** (type: Header Auth): the shared secrets that Module 2b and Module 5 require on their webhooks.
+
+| Credential | Header name | Value |
+|---|---|---|
+| Support webhook secret | `X-Support-Secret` | `SUPPORT_WEBHOOK_SECRET` from `.env` |
+| Recommendation webhook secret | `X-Recommend-Secret` | `RECOMMEND_WEBHOOK_SECRET` from `.env` |
+
+Generate each value with `openssl rand -hex 24`. Requests without the right header are refused by n8n (403) before the workflow runs. The secret belongs to the store's **backend** only. Never put it in a web page, and pass only the email of a customer the backend has signed in.
+
 > The credential **names** must match exactly (`Ecommerce DB`, `Mailpit SMTP`, `Groq`, `Slack Bot`). When workflows are imported, n8n links each node to the credential with that name.
 
 ## 4. Import and publish the workflows (Phase 2+)
@@ -80,14 +89,18 @@ docker compose exec n8n n8n import:workflow --separate --input=/workflows/module
 docker compose exec n8n n8n publish:workflow --id=MAIbciX6PaG4JlFj   # SUB · Shopify Webhook Guard
 docker compose exec n8n n8n publish:workflow --id=MSAn7N1X66i3Jk9K   # SUB · Log Automation Event
 docker compose exec n8n n8n publish:workflow --id=P6XQfciNsSq2ISqv   # SUB · Notify Slack
+docker compose exec n8n n8n publish:workflow --id=subFinishRun0001   # SUB · Finish run (after Notify Slack and Log)
 docker compose exec n8n n8n publish:workflow --id=BXXFRoAGW2ISqNjw   # Module 1 · Order Management
 docker compose exec n8n n8n publish:workflow --id=7utvIInyxWOTKjfS   # Module 6a · Inventory Update
 docker compose exec n8n n8n publish:workflow --id=8Fo5Dhrh85jF2IyT   # Module 6b · Daily Inventory Report (starts the 09:00 schedule)
+docker compose exec n8n n8n publish:workflow --id=m2bSupportFlow01   # Module 2b · AI Customer Support
+docker compose exec n8n n8n publish:workflow --id=m5RecommendFlw01   # Module 5 · Product Recommendations
+docker compose exec n8n n8n publish:workflow --id=m7BizReportFlow1   # Module 7 · Business Report (starts the 09:15 / Monday 09:30 schedules)
 docker compose restart n8n
 ```
 - Use the CLI rather than the editor's *Import from file*: the CLI keeps each workflow's fixed ID, and that ID is how a parent workflow finds its sub-workflows.
 - Sub-workflows must be **published** first: n8n refuses to publish a workflow that calls an unpublished sub-workflow. A published parent runs the published version of each sub-workflow.
-- The files in `workflows/` are exports of the workflows as built and tested in n8n: `workflows/sub-workflows/` (shared helpers) and `workflows/modules/` (Module 1, Module 6a, Module 6b). `--separate` only reads the folder it is given, so each folder is imported with its own command. See [workflows/README.md](../workflows/README.md). The scripts inside the Code and Postgres nodes are also kept as separate files in `code-nodes/`.
+- The files in `workflows/` are exports of the workflows as built and tested in n8n: `workflows/sub-workflows/` (shared helpers) and `workflows/modules/` (one file per module). `--separate` only reads the folder it is given, so each folder is imported with its own command. See [workflows/README.md](../workflows/README.md). The scripts inside the Code and Postgres nodes are also kept as separate files in `code-nodes/`.
 - Re-running the import overwrites the workflows with the versions in `workflows/`. Publish them again afterwards.
 
 ## 5. Send a test order (mock mode)
@@ -102,6 +115,23 @@ python tests/send_webhook.py orders/create tests/sample-payloads/shopify-orders-
 
 The scenarios that were run (duplicates, invalid payload, bad signature, DB failure, retry) and their real outputs are in [tests/test-results.md](../tests/test-results.md).
 After testing, reset the business data with the reset command below, so that order #1011 can be sent again as a new order.
+
+
+### Send a test recommendation request (Module 5)
+On a database created before 9 Dec 2026, first run the migration once:
+
+```bash
+docker compose exec -T postgres psql -U db_admin -d ecommerce -v ON_ERROR_STOP=1 < database/migrations/2026-12-09-module-5.sql
+```
+
+Then send a request:
+
+```bash
+python tests/module-5/send_recommend.py "Road running shoes under 3000"
+python tests/module-5/send_recommend.py "Running shoes" --email aditya.rao@example.com   # uses purchase history
+```
+
+The reply comes straight back (up to 3 products, with prices and stock from the database, marked `simulated`). The request is saved in `recommendation_requests`, and the ending in `automation_logs`. No Slack or email is sent, unless something breaks on our side (then a Slack alert).
 
 ## Ollama: GPU or CPU (Phase 3)
 Ollama turns text into vectors for the support knowledge base, using the model `bge-m3`. It can run on an
