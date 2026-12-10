@@ -33,6 +33,11 @@ test('knowledge: returns window is 30 days (same as settings.return_window_days)
   assert.match(bySlug.returns.content, /\b30 days\b/);
 });
 
+test('knowledge: the return window counts from the order date, like Module 3 (not from delivery)', () => {
+  assert.match(bySlug.returns.content, /30 days of the order date/);
+  assert.doesNotMatch(bySlug.returns.content, /days of delivery/);
+});
+
 test('knowledge: refunds are always reviewed by a person', () => {
   assert.match(bySlug.refunds.content, /reviewed by a (person|member of our team)/i);
 });

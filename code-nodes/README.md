@@ -77,6 +77,70 @@ Not in a file: **search_knowledge_base** (Qdrant Vector Store as a tool, `suppor
 | `answered.js` | Ending: answered | Update conversation (answered), both outputs | success, or error if not saved | 200 |
 | `escalated.js` | Ending: escalated | Slack: needs a person | success / partial (Slack failed) / error (not saved) | already sent |
 
+## module-3a-return-requests/ (workflow: "Module 3a · Return requests")
+
+Starts from **Return request received** (Webhook `POST /webhook/return-requests`, header `X-Returns-Secret`). It checks a customer's return request, has the AI sort the reason, applies the return rules, saves it, emails the customer and posts to Slack with one-time **Approve / Reject** links. **No money moves here.** Tests are in `tests/module-3/` (`node --test tests/module-3/*.test.js`); `tests/module-3/send_return.py send …` sends a test request. The migration for an existing database is `database/migrations/2026-12-10-module-3.sql`.
+
+Who decides what:
+- **Code** checks the order (number **and** email must match), the payment, the delivery and the 30-day window, and works out the amount from the order.
+- **The AI** only sorts the reason into one of 5 categories and says whether it is sure. Anything unclear goes to a person.
+- **A person** approves or rejects every request that isn't plainly ineligible (Module 3b).
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-validate-request.js` | Validate request | Code | Checks the fields (reference, email, order number, SKU, reason, refund / exchange / store credit) and builds one clean `req` object |
+| `02-check-duplicate.sql` | Check duplicate | Postgres | Was this reference already sent? The stored statuses go back only to the same customer |
+| `03-get-order.sql` | Get order | Postgres | The order for this number **and** this email, the returned line, the first name and the return settings. No row = not found (same answer for "not yours") |
+| `04-save-request.sql` | Save request | Postgres | Saves the request as `pending_verification`; reports `new`, `duplicate` or `open_return` (guard 1: one open return per order line) |
+| `05-classify-prompts.md` | Classify reason | Basic LLM Chain | Prompt, system message and JSON schema: the AI picks 1 of 5 categories and says if it is sure. It sees only the reason text |
+| `06-check-eligibility.js` | Check eligibility | Code | The rule engine (paid? shipped? within 30 days? partial order? AI sure?) and the amount (price × quantity from the order) |
+| `07-make-approval-link.js` | Make approval link | Code | A one-time token (32 random bytes), its SHA-256, the expiry and the Approve / Reject URLs |
+| `08-save-verdict.sql` | Save verdict | Postgres | Saves the category, status, notes and amount; stores the link (hash only) in the same statement |
+| `09-build-messages.js` | Build messages | Code | Customer email, Slack text and webhook reply, from fixed wording (never promises a refund) |
+
+Not in a file: **Request valid?**, **Already received?**, **Order found?**, **Saved as new?**, **AI turned on?** (If); the **Groq Chat Model** and **Reason category** (output parser) sub-nodes; **Send customer email** (Mailpit SMTP, continue on error); **Slack text** (Set) and **Slack: return request** (calls SUB · Notify Slack); **Reply** (Respond to Webhook); **Finish run**.
+
+`endings/`:
+
+| File | n8n node | Runs after | outcome | Reply |
+|---|---|---|---|---|
+| `invalid.js` | Ending: invalid | Request valid? (false) | rejected | 400 |
+| `duplicate.js` | Ending: duplicate | Already received? (true) or Saved as new? (false) | skipped | 200 (`duplicate` or `already_open`) |
+| `not-found.js` | Ending: not found | Order found? (false) | rejected | 404 |
+| `db-failure.js` | Ending: DB failure | error output of Check duplicate / Get order / Save request / Save verdict | error (+ Slack alert) | 500 |
+| `done.js` | Ending: done | Slack: return request | success; partial if the email or Slack failed; error if the verdict wasn't saved | 201 |
+
+## module-3b-refund-decision/ (workflow: "Module 3b · Refund decision")
+
+The page behind the Slack links. **Decision page requested** (Webhook `GET /webhook/refund-decision?token=…&action=approve|reject`) shows the request; **Decision submitted** (`POST` to the same path) records the decision. No header secret: the one-time token is the key, and only its hash is stored. Pages are HTML (n8n serves them in a browser sandbox, so the form posts to the full URL).
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-check-link.js` | Check link | Code | Checks the token's shape and the action before any SQL; hashes the token |
+| `02-find-link.sql` | Find link | Postgres | An unused, unexpired link whose request is still pending → the page summary, including the customer's own words (security review M1) |
+| `03-build-page.js` | Build page | Code | The confirm page (customer's words before the AI's guess, amount, "Simulated" banner, name and reason form) or "This link is no longer valid." Everything escaped |
+| `04-validate-decision.js` | Validate decision | Code | Checks the submitted form (name; reason required when rejecting); hashes the token. There is no amount field |
+| `05-record-decision.sql` | Record decision | Postgres | Guard 2, one statement: uses the link up (only if unused and unexpired), records the approval (amount copied from the request) and the status |
+| `06-start-refund.sql` | Start refund | Postgres | Guard 3: `not_started → processing`, once, only for an approved refund |
+| `07-simulate-refund.js` | Simulate refund | Code | Mock mode only: the reference `SIM-<id>-<8 hex>`. No money moves |
+| `08-save-refund-result.sql` | Save refund result / Mark refund failed | Postgres | Saves the refund status and reference, sets the order to `refunded` / `partially_refunded`, and reads the row back |
+| `09-build-messages.js` | Build messages | Code | Verifies the refund (the read-back reference must match), then the email, Slack text and result page |
+
+Not in a file: **Link format ok?**, **Page valid?**, **Form ok?**, **Recorded?**, **Refund needed?**, **Live mode?** (refuses `APP_MODE` other than `mock`), **Started?**, **Verified?** (If); **Send customer email**, **Slack text**, **Slack: decision**; **Respond** (Respond to Webhook, `text/html`); **Finish run**.
+
+`endings/`:
+
+| File | n8n node | Runs after | outcome | Response |
+|---|---|---|---|---|
+| `page-shown.js` | Ending: page shown | Page valid? (true) | success (`refund/page`) | 200 |
+| `invalid-link.js` | Ending: invalid link | Page valid? (false) | rejected (`refund/page`) | 410 |
+| `invalid-form.js` | Ending: invalid form | Form ok? (false) | rejected | 400 |
+| `already-decided.js` | Ending: already decided | Recorded? (false) or Started? (false) | skipped | 409 |
+| `decided.js` | Ending: decided | Slack: decision | success; partial if the email or Slack failed | 200 |
+| `refund-failed.js` | Ending: refund failed | Mark refund failed (after Start refund / Save refund result errors or Verified? false) | error (+ Slack alert) | 500 |
+| `live-mode.js` | Ending: live mode | Live mode? (true) | error (+ Slack alert) | 501 |
+| `db-failure.js` | Ending: DB failure | error output of Find link / Record decision | error (+ Slack alert) | 500 |
+
 ## module-5-product-recommendations/ (workflow: "Module 5 · Product Recommendations")
 
 Starts from **Recommendation request received** (Webhook `POST /webhook/product-recommendations`, header `X-Recommend-Secret`). It answers with up to 3 real products for what the customer asked. Tests are in `tests/module-5/` (`node --test tests/module-5/*.test.js`); `tests/module-5/send_recommend.py` sends a test request. The migration for an existing database is `database/migrations/2026-12-09-module-5.sql`.

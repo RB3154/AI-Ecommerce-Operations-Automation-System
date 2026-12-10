@@ -173,6 +173,19 @@ CREATE TABLE refund_approvals (
 );
 
 -- -----------------------------------------------------------------------------
+-- refund_decision_links: one-time Approve/Reject link per request (Module 3b)
+-- Only the SHA-256 of the token is stored; used_at makes the link work exactly once.
+-- -----------------------------------------------------------------------------
+CREATE TABLE refund_decision_links (
+  id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  return_request_id  BIGINT NOT NULL UNIQUE REFERENCES return_requests (id),
+  token_hash         TEXT NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+  expires_at         TIMESTAMPTZ NOT NULL,
+  used_at            TIMESTAMPTZ,                     -- NULL = not used yet
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- -----------------------------------------------------------------------------
 -- 6. abandoned_carts
 -- -----------------------------------------------------------------------------
 CREATE TABLE abandoned_carts (

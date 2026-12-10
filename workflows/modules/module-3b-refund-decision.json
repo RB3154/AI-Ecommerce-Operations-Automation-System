@@ -1,0 +1,1326 @@
+[
+  {
+    "updatedAt": "2026-12-10T04:36:14.803Z",
+    "createdAt": "2026-12-10T04:36:14.803Z",
+    "id": "m3bRefundDecide1",
+    "name": "Module 3b · Refund decision",
+    "description": "The Approve/Reject page behind the Slack links (no header secret: the one-time token is the key). GET shows the request; POST records the person's decision once, then (approved refunds only, mock mode) runs a simulated refund, verifies it, emails the customer and posts to Slack. The AI is not involved.",
+    "active": true,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {
+          "content": "## ① Show the page\nThe Slack link opens this. Code checks the link's shape, SQL finds an unused, unexpired link for a waiting request. Showing the page changes nothing.",
+          "height": 400,
+          "width": 1560,
+          "color": 4
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -80,
+          -180
+        ],
+        "id": "d3127384-9251-5bd3-b5d1-6d4f56392f98",
+        "name": "① Show the page"
+      },
+      {
+        "parameters": {
+          "httpMethod": "GET",
+          "path": "refund-decision",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "ac01e572-2b2b-5695-9571-3fb0e3b123f7",
+        "name": "Decision page requested",
+        "webhookId": "485dd4f6-202a-5c27-a955-8725fef68cda",
+        "notes": "No header secret: the one-time token in the link is the key (only its SHA-256 is stored)."
+      },
+      {
+        "parameters": {
+          "jsCode": "// Module 3b · Refund decision\n// n8n node: \"Check link\" (Code node, Mode: Run Once for All Items, Language: JavaScript)\n// Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto (set in docker-compose.yml).\n//\n// First check of an Approve/Reject link, BEFORE the database is asked anything.\n// Input:  the GET Webhook item { headers, params, query, body }. Query: token, action.\n// Output: { ok, action, token, token_hash }   ok=false for a token that is not 43 URL-safe characters or an\n//         action other than approve/reject (then token and token_hash are ''). The database only ever sees the hash.\n\nconst crypto = require('crypto');\nconst q = $input.first().json.query || {};\nconst token = typeof q.token === 'string' ? q.token : '';\nconst action = typeof q.action === 'string' ? q.action : '';\n\nconst ok = /^[A-Za-z0-9_-]{43}$/.test(token) && ['approve', 'reject'].includes(action);\n\nreturn [{\n  json: {\n    ok,\n    action: ok ? action : '',\n    token: ok ? token : '',\n    token_hash: ok ? crypto.createHash('sha256').update(token).digest('hex') : '',\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          220,
+          0
+        ],
+        "id": "a0265373-f7a0-532a-b4de-260c7a18e2c7",
+        "name": "Check link"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.ok }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                },
+                "id": "908fe67e-c007-597c-8499-778fea260e04"
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": true,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          440,
+          0
+        ],
+        "id": "9fa32b7c-f9e3-5451-9e61-639e2b723a53",
+        "name": "Link format ok?"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "-- Module 3b · Refund decision\n-- n8n node: \"Find link\" (Postgres, Execute Query, Query Parameters, Always Output Data on)\n-- Params, in order: token_hash\n-- Returns ONE row only when the link is unused, not expired, and its request is still waiting (approval_status\n-- pending); otherwise NO row (the page then says \"This link is no longer valid.\" and shows nothing else).\n-- The row is what the confirm page shows: first name only, no email, address or phone. It includes the customer's\n-- own words (return_reason, additional_info), so the approver never decides on the AI's label alone.\n-- Reading the page changes nothing; the link is used up only when the decision is confirmed (Record decision).\nSELECT rr.id                                   AS request_row_id,\n       rr.request_reference,\n       split_part(trim(c.name), ' ', 1)        AS customer_first_name,\n       o.order_number,\n       p.title                                 AS product_title,\n       li.quantity,\n       rr.return_reason,\n       rr.additional_info,\n       rr.reason_category                      AS category,\n       rr.requested_resolution,\n       rr.eligibility_status,\n       rr.eligibility_notes,\n       rr.refund_amount,\n       o.currency,\n       (SELECT value ->> 'decision_base_url' FROM settings WHERE key = 'returns') AS decision_base_url\nFROM refund_decision_links l\nJOIN return_requests rr ON rr.id = l.return_request_id\nJOIN orders o           ON o.id = rr.order_id\nJOIN products p         ON p.id = rr.product_id\nLEFT JOIN customers c   ON c.id = rr.customer_id\nLEFT JOIN LATERAL (\n  SELECT (x ->> 'quantity')::int AS quantity\n  FROM jsonb_array_elements(coalesce(o.order_data -> 'line_items', '[]'::jsonb)) x\n  WHERE (x ->> 'product_id')::bigint = p.shopify_product_id\n  LIMIT 1\n) li ON true\nWHERE l.token_hash = $1\n  AND l.used_at IS NULL\n  AND l.expires_at > now()\n  AND rr.approval_status = 'pending';\n",
+          "options": {
+            "queryReplacement": "={{ [ $json.token_hash ] }}"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.8,
+        "position": [
+          660,
+          -60
+        ],
+        "id": "cff09867-419c-55be-ba5e-e6cb35577e90",
+        "name": "Find link",
+        "credentials": {
+          "postgres": {
+            "id": "FSAEUXbCbVPIHYm1",
+            "name": "Ecommerce DB"
+          }
+        },
+        "onError": "continueErrorOutput",
+        "alwaysOutputData": true
+      },
+      {
+        "parameters": {
+          "jsCode": "// Module 3b · Refund decision\n// n8n node: \"Build page\" (Code node, Mode: Run Once for All Items, Language: JavaScript)\n//\n// The page the approver sees after clicking Approve or Reject in Slack.\n// Input:  the row from \"Find link\" (empty item when the link is not valid). Reads \"Check link\".\n// Output: { html, valid }\n// - valid: the request summary, a \"Simulated\" banner and a form (name; reason, required when rejecting)\n//   that POSTs to the ABSOLUTE decision URL: n8n shows webhook HTML inside a sandboxed iframe, where a\n//   relative form action does not work.\n// - not valid: one sentence, nothing about the request (no order number, name or amount).\n// Every value goes through escapeHtml(): product titles, notes and the customer's words are data, never markup.\n// The customer's own words come BEFORE the AI's guess, so a reason written to steer the AI can't hide what the\n// customer actually said (security review M1).\n\nconst link = $('Check link').first().json;\nconst s = $input.first().json || {};\nconst valid = link.ok === true && Boolean(s.request_row_id);\n\nconst escapeHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;').replace(/'/g, '&#39;');\nfunction rupees(n) {\n  const num = Number(n);\n  return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(num) ? 0 : 2, maximumFractionDigits: 2 });\n}\nconst shell = (title, body) => `<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>${escapeHtml(title)}</title>\n<style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1f2328}\n.banner{background:#fff8c5;border:1px solid #d4a72c;padding:10px 12px;border-radius:6px;margin:16px 0}\ndl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px}dt{color:#59636e}dd{margin:0}\nlabel{display:block;margin-top:14px;font-weight:600}input[type=text],textarea{width:100%;padding:8px;box-sizing:border-box;font:inherit}\nbutton{margin-top:18px;padding:10px 18px;font:inherit;border:0;border-radius:6px;color:#fff;background:${link.action === 'reject' ? '#cf222e' : '#1a7f37'};cursor:pointer}</style>\n</head><body>${body}</body></html>`;\n\nlet html;\nif (!valid) {\n  html = shell('Link not valid', '<h1>This link is no longer valid.</h1><p>It may have been used already or have expired.</p>');\n} else {\n  const approve = link.action === 'approve';\n  const title = approve ? 'Approve this refund?' : 'Reject this return?';\n  const amount = s.refund_amount === null || s.refund_amount === undefined ? 'No money (exchange or store credit)' : rupees(s.refund_amount);\n  const action = `${String(s.decision_base_url || 'http://localhost:5679').replace(/\\/+$/, '')}/webhook/refund-decision`;\n  html = shell(title, `<h1>${title}</h1>\n<div class=\"banner\">Simulated: no real money moves (mock mode).</div>\n<dl>\n<dt>Request</dt><dd>${escapeHtml(s.request_reference)}</dd>\n<dt>Customer</dt><dd>${escapeHtml(s.customer_first_name)}</dd>\n<dt>Order</dt><dd>${escapeHtml(s.order_number)}</dd>\n<dt>Product</dt><dd>${escapeHtml(s.product_title)} ×${escapeHtml(s.quantity)}</dd>\n<dt>Customer's words</dt><dd>${escapeHtml(s.return_reason)}</dd>\n${s.additional_info ? `<dt>Extra details</dt><dd>${escapeHtml(s.additional_info)}</dd>\n` : ''}<dt>AI's guess</dt><dd>${escapeHtml(s.category ?? 'not sorted')} (check it against the customer's words)</dd>\n<dt>Wants</dt><dd>${escapeHtml(s.requested_resolution)}</dd>\n<dt>Check</dt><dd>${escapeHtml(s.eligibility_status)}: ${escapeHtml(s.eligibility_notes)}</dd>\n<dt>Amount</dt><dd>${escapeHtml(amount)}</dd>\n</dl>\n<form method=\"POST\" action=\"${escapeHtml(action)}\">\n<input type=\"hidden\" name=\"token\" value=\"${escapeHtml(link.token)}\">\n<input type=\"hidden\" name=\"action\" value=\"${escapeHtml(link.action)}\">\n<label for=\"name\">Your name</label>\n<input type=\"text\" id=\"name\" name=\"name\" maxlength=\"100\" required>\n<label for=\"reason\">${approve ? 'Note (optional)' : 'Reason for the customer'}</label>\n<textarea id=\"reason\" name=\"reason\" rows=\"3\" maxlength=\"500\"${approve ? '' : ' required'}></textarea>\n<button type=\"submit\">${approve ? 'Confirm approval' : 'Confirm rejection'}</button>\n</form>`);\n}\n\nreturn [{ json: { html, valid } }];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          880,
+          0
+        ],
+        "id": "c2caabe1-d10c-5e76-aca5-2f5b83842990",
+        "name": "Build page"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.valid }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                },
+                "id": "b9d9dd15-4db4-562e-a63d-47c9c8d8f83b"
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": true,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          1100,
+          0
+        ],
+        "id": "89f3d631-385e-5530-a7ee-39d9ae80fbe2",
+        "name": "Page valid?"
+      },
+      {
+        "parameters": {
+          "content": "## ② Record the decision\nThe page's form posts here. One SQL statement uses the link up, records the approval (who, amount from the stored request) and the status. A second click changes nothing.",
+          "height": 400,
+          "width": 1560,
+          "color": 5
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -80,
+          240
+        ],
+        "id": "e5593e4c-13a6-5f7f-9aa5-56c5161234d3",
+        "name": "② Record the decision"
+      },
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "refund-decision",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.2,
+        "position": [
+          0,
+          420
+        ],
+        "id": "12c095fb-ed18-50bf-8854-d3b41c77f66f",
+        "name": "Decision submitted",
+        "webhookId": "afc030cd-3035-58a3-a1b2-6d435a7b2767"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Module 3b · Refund decision\n// n8n node: \"Validate decision\" (Code node, Mode: Run Once for All Items, Language: JavaScript)\n// Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto (set in docker-compose.yml).\n//\n// Checks the submitted confirm form BEFORE anything is recorded.\n// Input:  the POST Webhook item; body (form fields): token, action, name, reason.\n// Output: { ok, errors, decision: 'approved'|'rejected', decided_by, notes, token_hash }\n// The amount is NOT a form field: Record decision copies it from the stored request.\n\nconst crypto = require('crypto');\nconst MAX_NAME = 100;\nconst MAX_REASON = 500;\n\nconst raw = $input.first().json.body;\nconst b = raw && typeof raw === 'object' ? raw : {};\nconst text = (v) => (typeof v === 'string' ? v : '').trim();\nconst errors = [];\n\nconst token = text(b.token);\nconst action = text(b.action);\nconst linkOk = /^[A-Za-z0-9_-]{43}$/.test(token) && ['approve', 'reject'].includes(action);\nif (!linkOk) errors.push('This link is not valid');\n\nconst decided_by = text(b.name).replace(/\\s+/g, ' ');\nconst notes = text(b.reason);\nif (linkOk) {\n  if (!decided_by) errors.push('Your name is required');\n  else if (decided_by.length > MAX_NAME) errors.push(`Your name is too long (max ${MAX_NAME})`);\n  if (action === 'reject' && !notes) errors.push('A reason for the customer is required when rejecting');\n  else if (notes.length > MAX_REASON) errors.push(`The reason is too long (max ${MAX_REASON})`);\n}\n\nreturn [{\n  json: {\n    ok: errors.length === 0,\n    errors,\n    decision: action === 'reject' ? 'rejected' : 'approved',\n    decided_by,\n    notes,\n    token_hash: linkOk ? crypto.createHash('sha256').update(token).digest('hex') : '',\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          220,
+          420
+        ],
+        "id": "3c6fa08a-3494-5134-8ab7-83bfb6f447db",
+        "name": "Validate decision"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.ok }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                },
+                "id": "28dbfd0e-66f9-5017-a2b3-11e17068cd2b"
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": true,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          440,
+          420
+        ],
+        "id": "fcb9c90a-4dba-5213-80f3-4bedfcf74bad",
+        "name": "Form ok?"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "-- Module 3b · Refund decision\n-- n8n node: \"Record decision\" (Postgres, Execute Query, Query Parameters)\n-- Params, in order: token_hash, decision (approved or rejected), decided_by, notes (empty = none)\n-- Returns ONE row always: recorded (true only if THIS call made the decision), and the request facts needed\n-- for the refund and the messages.\n-- Second duplicate-refund guard, all in ONE statement:\n--   1. the link is marked used ONLY if it is still unused and not expired (two clicks at once: the second\n--      waits for the first, then finds it used and changes nothing);\n--   2. the request moves from pending to the decision;\n--   3. the approval record is inserted (UNIQUE per request). approved_amount is copied from the stored\n--      refund_amount (0 for exchange / store credit), never taken from the form.\nWITH link AS (\n  UPDATE refund_decision_links\n  SET used_at = now()\n  WHERE token_hash = $1\n    AND used_at IS NULL\n    AND expires_at > now()\n  RETURNING return_request_id\n), req AS (\n  UPDATE return_requests rr\n  SET approval_status = $2\n  FROM link\n  WHERE rr.id = link.return_request_id\n    AND rr.approval_status = 'pending'\n  RETURNING rr.id, rr.request_reference, rr.refund_amount, rr.requested_resolution, rr.order_id, rr.customer_id, rr.product_id\n), approval AS (\n  INSERT INTO refund_approvals (return_request_id, decision, decided_by, approved_amount, notes)\n  SELECT id, $2, $3, CASE WHEN $2 = 'approved' THEN coalesce(refund_amount, 0) END, nullif($4, '')\n  FROM req\n  RETURNING return_request_id\n)\nSELECT EXISTS (SELECT 1 FROM approval)          AS recorded,\n       req.id                                   AS request_row_id,\n       req.request_reference,\n       $2::text                                 AS decision,\n       req.requested_resolution,\n       req.refund_amount,\n       lower(c.email)                           AS customer_email,\n       split_part(trim(c.name), ' ', 1)         AS customer_first_name,\n       o.order_number,\n       p.title                                  AS product_title,\n       o.currency\nFROM (SELECT 1) AS one\nLEFT JOIN req          ON true\nLEFT JOIN orders o     ON o.id = req.order_id\nLEFT JOIN customers c  ON c.id = req.customer_id\nLEFT JOIN products p   ON p.id = req.product_id;\n",
+          "options": {
+            "queryReplacement": "={{ [ $json.token_hash, $json.decision, $json.decided_by, $json.notes ] }}"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.8,
+        "position": [
+          660,
+          420
+        ],
+        "id": "1e75119e-424d-5e99-8c77-fdda2789dc4c",
+        "name": "Record decision",
+        "credentials": {
+          "postgres": {
+            "id": "FSAEUXbCbVPIHYm1",
+            "name": "Ecommerce DB"
+          }
+        },
+        "onError": "continueErrorOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.recorded }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                },
+                "id": "82d7a67c-acf9-5745-98e3-1da1bdde269b"
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": true,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          880,
+          420
+        ],
+        "id": "2535c229-ea7b-5465-ab9a-8a23015dd692",
+        "name": "Recorded?"
+      },
+      {
+        "parameters": {
+          "content": "## ③ Refund\nOnly an approved refund. Live mode is refused (not built). not_started → processing happens once, then the simulated refund (SIM-…) is saved and read back.",
+          "height": 400,
+          "width": 1340,
+          "color": 6
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          1520,
+          240
+        ],
+        "id": "5023ac3d-43ca-5f62-be83-60aa2e6e5d17",
+        "name": "③ Refund"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.decision }}",
+                "rightValue": "approved",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "id": "ded6f01c-4aec-536f-98a9-f6afe9c8198b"
+              },
+              {
+                "leftValue": "={{ $json.requested_resolution }}",
+                "rightValue": "refund",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "id": "24cd98bd-1f31-5a8c-acf7-923ea21413f7"
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": false,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          1100,
+          420
+        ],
+        "id": "a3c10cc6-713f-5e54-b4e7-198ee0915f57",
+        "name": "Refund needed?"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ ($env.APP_MODE || 'mock').trim().toLowerCase() }}",
+                "rightValue": "mock",
+                "operator": {
+                  "type": "string",
+                  "operation": "notEquals"
+                },
+                "id": "be11402d-c33f-5a2a-a13c-802425f4e1ec"
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": false,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          1600,
+          420
+        ],
+        "id": "a851a62f-0138-50ba-8be0-3cd1dc6355c9",
+        "name": "Live mode?"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "-- Module 3b · Refund decision\n-- n8n node: \"Start refund\" (Postgres, Execute Query, Query Parameters)\n-- Params, in order: request_row_id\n-- Returns ONE row always: started (true only if THIS call moved the refund from not_started to processing)\n-- and the stored refund_amount.\n-- Third duplicate-refund guard: only an approved refund request that has not started can start, once.\nWITH upd AS (\n  UPDATE return_requests\n  SET refund_status = 'processing'\n  WHERE id = $1\n    AND refund_status = 'not_started'\n    AND approval_status = 'approved'\n    AND requested_resolution = 'refund'\n  RETURNING refund_amount\n)\nSELECT EXISTS (SELECT 1 FROM upd)          AS started,\n       (SELECT refund_amount FROM upd)     AS refund_amount;\n",
+          "options": {
+            "queryReplacement": "={{ [ $('Record decision').first().json.request_row_id ] }}"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.8,
+        "position": [
+          1820,
+          420
+        ],
+        "id": "fb1052e7-53a3-51be-87a9-06e43dc8d0c5",
+        "name": "Start refund",
+        "credentials": {
+          "postgres": {
+            "id": "FSAEUXbCbVPIHYm1",
+            "name": "Ecommerce DB"
+          }
+        },
+        "onError": "continueErrorOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.started }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                },
+                "id": "d800e709-c160-503c-86f3-f324dfe59ec8"
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": true,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          2040,
+          420
+        ],
+        "id": "6c9e5592-6922-5028-9026-82836f573e5d",
+        "name": "Started?"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Module 3b · Refund decision\n// n8n node: \"Simulate refund\" (Code node, Mode: Run Once for All Items, Language: JavaScript)\n// Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto (set in docker-compose.yml).\n//\n// APP_MODE=mock only (\"Live mode?\" sends live mode to its own error ending before this node).\n// Stands in for Shopify's refund call: no money moves anywhere. The reference starts with SIM- so it can\n// never be mistaken for a real Shopify refund id.\n// Input:  the row from \"Start refund\" { started, refund_amount }. Reads \"Record decision\" (request_row_id).\n// Output: { refund_reference: 'SIM-<request id>-<8 hex>', refund_status: 'simulated', amount }\n\nconst crypto = require('crypto');\nconst start = $input.first().json;\nconst rec = $('Record decision').first().json;\n\nreturn [{\n  json: {\n    refund_reference: `SIM-${rec.request_row_id}-${crypto.randomBytes(4).toString('hex')}`,\n    refund_status: 'simulated',\n    amount: Number(start.refund_amount),\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2260,
+          420
+        ],
+        "id": "c7637c35-af8d-5b95-a264-6a8f7342e376",
+        "name": "Simulate refund"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "-- Module 3b · Refund decision\n-- n8n node: \"Save refund result\" (Postgres, Execute Query, Query Parameters)\n-- Params, in order: request_row_id, refund_reference (empty when it failed), refund_status (simulated or failed)\n-- Returns the row READ BACK (request_row_id, refund_status, refund_reference, order_payment_status), or NO row\n-- when the request was not in processing (nothing is changed then).\n-- For a simulated refund the order's payment_status follows the money: refunded when this order's refunds\n-- add up to its total, otherwise partially_refunded, so the business reports see the money going out.\n-- The sum counts the other refunded requests of the order plus this one (a statement sees the table as it\n-- was before its own changes).\nWITH upd AS (\n  UPDATE return_requests\n  SET refund_status    = $3,\n      refund_reference = nullif($2, ''),\n      is_simulated     = CASE WHEN $3 = 'simulated' THEN true ELSE is_simulated END\n  WHERE id = $1\n    AND refund_status = 'processing'\n  RETURNING id, order_id, refund_status, refund_reference, refund_amount\n), ord AS (\n  UPDATE orders o\n  SET payment_status = CASE\n        WHEN coalesce((SELECT sum(r.refund_amount) FROM return_requests r\n                       WHERE r.order_id = o.id AND r.id <> upd.id AND r.refund_status IN ('simulated', 'refunded')), 0)\n             + coalesce(upd.refund_amount, 0) >= o.total_amount\n        THEN 'refunded' ELSE 'partially_refunded' END\n  FROM upd\n  WHERE o.id = upd.order_id\n    AND $3 = 'simulated'\n  RETURNING o.payment_status\n)\nSELECT upd.id AS request_row_id,\n       upd.refund_status,\n       upd.refund_reference,\n       coalesce((SELECT payment_status FROM ord), (SELECT payment_status FROM orders WHERE id = upd.order_id)) AS order_payment_status\nFROM upd;\n",
+          "options": {
+            "queryReplacement": "={{ [ $('Record decision').first().json.request_row_id, $json.refund_reference, 'simulated' ] }}"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.8,
+        "position": [
+          2480,
+          420
+        ],
+        "id": "2a6f3e92-dc28-5158-8060-57ae1e233a63",
+        "name": "Save refund result",
+        "credentials": {
+          "postgres": {
+            "id": "FSAEUXbCbVPIHYm1",
+            "name": "Ecommerce DB"
+          }
+        },
+        "onError": "continueErrorOutput",
+        "alwaysOutputData": true
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "-- Module 3b · Refund decision\n-- n8n node: \"Save refund result\" (Postgres, Execute Query, Query Parameters)\n-- Params, in order: request_row_id, refund_reference (empty when it failed), refund_status (simulated or failed)\n-- Returns the row READ BACK (request_row_id, refund_status, refund_reference, order_payment_status), or NO row\n-- when the request was not in processing (nothing is changed then).\n-- For a simulated refund the order's payment_status follows the money: refunded when this order's refunds\n-- add up to its total, otherwise partially_refunded, so the business reports see the money going out.\n-- The sum counts the other refunded requests of the order plus this one (a statement sees the table as it\n-- was before its own changes).\nWITH upd AS (\n  UPDATE return_requests\n  SET refund_status    = $3,\n      refund_reference = nullif($2, ''),\n      is_simulated     = CASE WHEN $3 = 'simulated' THEN true ELSE is_simulated END\n  WHERE id = $1\n    AND refund_status = 'processing'\n  RETURNING id, order_id, refund_status, refund_reference, refund_amount\n), ord AS (\n  UPDATE orders o\n  SET payment_status = CASE\n        WHEN coalesce((SELECT sum(r.refund_amount) FROM return_requests r\n                       WHERE r.order_id = o.id AND r.id <> upd.id AND r.refund_status IN ('simulated', 'refunded')), 0)\n             + coalesce(upd.refund_amount, 0) >= o.total_amount\n        THEN 'refunded' ELSE 'partially_refunded' END\n  FROM upd\n  WHERE o.id = upd.order_id\n    AND $3 = 'simulated'\n  RETURNING o.payment_status\n)\nSELECT upd.id AS request_row_id,\n       upd.refund_status,\n       upd.refund_reference,\n       coalesce((SELECT payment_status FROM ord), (SELECT payment_status FROM orders WHERE id = upd.order_id)) AS order_payment_status\nFROM upd;\n",
+          "options": {
+            "queryReplacement": "={{ [ $('Record decision').first().json.request_row_id, '', 'failed' ] }}"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.8,
+        "position": [
+          2480,
+          640
+        ],
+        "id": "3605bec0-7650-579c-a111-9e08c2af9deb",
+        "name": "Mark refund failed",
+        "onError": "continueRegularOutput",
+        "notes": "Same query as Save refund result, with status failed (only if the refund is still processing).",
+        "credentials": {
+          "postgres": {
+            "id": "FSAEUXbCbVPIHYm1",
+            "name": "Ecommerce DB"
+          }
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "parameters": {
+          "content": "## ④ Tell people\nBuild messages verifies the refund (read-back reference must match) and writes the email, Slack text and result page (fixed wording, approver text escaped).",
+          "height": 400,
+          "width": 1340,
+          "color": 5
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          2900,
+          240
+        ],
+        "id": "ccf500e4-f91c-5749-90cb-a17452b7f5ae",
+        "name": "④ Tell people"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Module 3b · Refund decision\n// n8n node: \"Build messages\" (Code node, Mode: Run Once for All Items, Language: JavaScript)\n//\n// Verifies the refund (when there was one) and writes the customer email, the Slack message and the result\n// page from FIXED wording.\n// Input:  the row from \"Save refund result\" (refund) or from \"Record decision\" (no refund).\n//         Reads \"Record decision\", \"Validate decision\" and, when they ran, \"Simulate refund\" + \"Save refund result\".\n// Output: { verified, email: { to, subject, text }, slack_text, page_html }\n// verified: the row read back from the database says 'simulated' with the SAME reference this run made\n//           (always true when no refund was needed). \"Verified?\" sends false to the refund-failed ending,\n//           and then the customer is told nothing about a refund.\n// Approver text (name, reason) is escaped for Slack and for HTML.\n\nconst rec = $('Record decision').first().json;\nconst val = $('Validate decision').first().json;\nconst ran = (name) => { try { return $(name).isExecuted === true; } catch { return false; } };\n\nconst isRefund = rec.decision === 'approved' && rec.requested_resolution === 'refund';\nconst sim = isRefund && ran('Simulate refund') ? $('Simulate refund').first().json : null;\nconst saved = isRefund && ran('Save refund result') ? $('Save refund result').first().json : null;\nconst verified = !isRefund\n  || Boolean(sim && saved && saved.refund_status === 'simulated' && saved.refund_reference === sim.refund_reference);\n\nconst slackSafe = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst escapeHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;').replace(/'/g, '&#39;');\nfunction rupees(n) {\n  const num = Number(n);\n  return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(num) ? 0 : 2, maximumFractionDigits: 2 });\n}\n\nconst who = val.decided_by;\nconst ref = rec.request_reference;\nconst product = `${rec.product_title} (order ${rec.order_number})`;\nconst sign = '\\n\\nStride & Sound support';\nconst resolutionWords = { exchange: 'an exchange', store_credit: 'store credit' };\n\nlet email; let slack; let result;\nif (rec.decision === 'rejected') {\n  email = {\n    subject: `About your return request for order ${rec.order_number}`,\n    text: `Hi ${rec.customer_first_name},\\n\\nWe looked at your return request for ${product} and, unfortunately, `\n      + `we can't approve it.\\n\\nReason from our team: ${val.notes}\\n\\n`\n      + 'If you have questions, just reply to this email.' + sign,\n  };\n  slack = `❌ Rejected by ${slackSafe(who)} · ${slackSafe(ref)} · \"${slackSafe(val.notes)}\"`;\n  result = `<h1>Rejected</h1><p>Reason sent to the customer: ${escapeHtml(val.notes)}</p>`;\n} else if (isRefund) {\n  const money = `${rupees(rec.refund_amount)} (simulated refund, reference ${sim ? sim.refund_reference : 'none'})`;\n  email = {\n    subject: `Your refund for order ${rec.order_number} has been approved`,\n    text: `Hi ${rec.customer_first_name},\\n\\nGood news: your return of ${product} has been approved.\\n\\n`\n      + `Refund: ${money}.\\nThis is a demo store, so no real money moves. In a real store the refund would reach `\n      + 'your original payment method in 5 to 7 business days.' + sign,\n  };\n  slack = `✅ Approved by ${slackSafe(who)} · ${slackSafe(ref)} · ${rupees(rec.refund_amount)} simulated refund ${sim ? sim.refund_reference : ''}`;\n  result = `<h1>Approved</h1><p>${escapeHtml(money)}</p><p>The customer will be emailed.</p>`;\n} else {\n  const what = resolutionWords[rec.requested_resolution] || rec.requested_resolution;\n  email = {\n    subject: `Your return for order ${rec.order_number} has been approved`,\n    text: `Hi ${rec.customer_first_name},\\n\\nGood news: your return of ${product} has been approved for ${what}.\\n`\n      + 'A team member will email you the next steps.' + sign,\n  };\n  slack = `✅ Approved by ${slackSafe(who)} · ${slackSafe(ref)} · ${rec.requested_resolution} (no money moves)`;\n  result = `<h1>Approved</h1><p>Approved for ${escapeHtml(what)} (no money moves). The customer will be emailed.</p>`;\n}\nif (val.notes && rec.decision === 'approved') slack += ` · note: \"${slackSafe(val.notes)}\"`;\n\nconst page_html = `<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Decision recorded</title>\n<style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1f2328}</style></head>\n<body>${result}<p>Request ${escapeHtml(ref)} · decided by ${escapeHtml(who)}.</p></body></html>`;\n\nreturn [{ json: { verified, email: { to: rec.customer_email, ...email }, slack_text: slack, page_html } }];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2980,
+          420
+        ],
+        "id": "b8198e32-3117-54d6-8389-88dda5ad36eb",
+        "name": "Build messages"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.verified }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                },
+                "id": "cbb29c2f-0dff-5ac9-81c3-8c5a573e50f3"
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": true,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          3200,
+          420
+        ],
+        "id": "9349516e-0ac1-5084-8800-5dbb5d87e493",
+        "name": "Verified?"
+      },
+      {
+        "parameters": {
+          "fromEmail": "Stride & Sound support <support@mock-store.local>",
+          "toEmail": "={{ $json.email.to }}",
+          "subject": "={{ $json.email.subject }}",
+          "emailFormat": "text",
+          "text": "={{ $json.email.text }}",
+          "options": {
+            "appendAttribution": false
+          }
+        },
+        "type": "n8n-nodes-base.emailSend",
+        "typeVersion": 2.1,
+        "position": [
+          3420,
+          420
+        ],
+        "id": "44cd2826-a07f-5f39-98f6-8026623650e5",
+        "name": "Send customer email",
+        "credentials": {
+          "smtp": {
+            "id": "acxVqgNC4gLb4m5O",
+            "name": "Mailpit SMTP"
+          }
+        },
+        "retryOnFail": true,
+        "waitBetweenTries": 3000,
+        "onError": "continueRegularOutput",
+        "webhookId": "ab722317-1fdb-5246-8d59-3996b2c5fe07"
+      },
+      {
+        "parameters": {
+          "mode": "manual",
+          "assignments": {
+            "assignments": [
+              {
+                "id": "b3f8e303-409d-5df5-a3e2-b7d56ee91313",
+                "name": "text",
+                "value": "={{ $('Build messages').first().json.slack_text }}",
+                "type": "string"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          3640,
+          420
+        ],
+        "id": "079def0a-d95b-57e1-9649-a632407dd637",
+        "name": "Slack text"
+      },
+      {
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "P6XQfciNsSq2ISqv",
+            "mode": "list",
+            "cachedResultUrl": "/workflow/P6XQfciNsSq2ISqv",
+            "cachedResultName": "SUB · Notify Slack"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          3860,
+          420
+        ],
+        "id": "390cd43d-1aaf-5127-aee0-dd4a7625586b",
+        "name": "Slack: decision",
+        "notes": "SUB · Notify Slack: posts the text; returns slack_ok / slack_error (never fails the run)."
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: decided. Runs after \"Slack: decision\". The decision is recorded and, for an approved refund, the\n// simulated refund is saved and verified. success = email and Slack worked; partial = one of them failed.\n// → \"Respond\" (200, the result page) → SUB · Finish run.\nconst rec = $('Record decision').first().json;\nconst val = $('Validate decision').first().json;\nconst msg = $('Build messages').first().json;\nconst mail = $('Send customer email').first().json;\nconst slack = $('Slack: decision').first().json;\nconst ran = (name) => { try { return $(name).isExecuted === true; } catch { return false; } };\nconst saved = ran('Save refund result') ? $('Save refund result').first().json : {};\n\nconst email_sent = !mail.error;\nconst slack_ok = slack.slack_ok === true;\nconst problems = [];\nif (!email_sent) problems.push('customer email failed: ' + (typeof mail.error === 'string' ? mail.error : (mail.error?.message || 'unknown error')));\nif (!slack_ok) problems.push('Slack failed: ' + (slack.slack_error || 'unknown error'));\n\nreturn [{\n  json: {\n    outcome: problems.length ? 'partial' : 'success',\n    workflow_name: 'refund-decision',\n    event_type: 'refund/decision',\n    execution_reference: $execution.id,\n    error_message: problems.length ? problems.join('; ') : null,\n    details: {\n      request_row_id: rec.request_row_id,\n      request_reference: rec.request_reference,\n      decision: rec.decision,\n      decided_by: val.decided_by,\n      refund_status: saved.refund_status ?? null,\n      refund_reference: saved.refund_reference ?? null,\n      email_sent,\n      slack_ok,\n      is_simulated: true,          // mock store: any refund is simulated\n    },\n    event_row_id: null,\n    event_status: null,\n    status_code: 200,\n    body: msg.page_html,\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4080,
+          420
+        ],
+        "id": "d801c625-72aa-570e-af76-a7c58215eef1",
+        "name": "Ending: decided"
+      },
+      {
+        "parameters": {
+          "content": "## Endings\nEach ending builds the page + the log entry, then **Respond** answers the browser (HTML) and **SUB · Finish run** logs it (errors alert Slack first).",
+          "height": 320,
+          "width": 4400,
+          "color": 7
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -80,
+          700
+        ],
+        "id": "e8561f1a-1b2e-5c8b-bca1-e33739ee2632",
+        "name": "Endings"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: page shown. Runs on the true output of \"Page valid?\": the confirm page for a valid link.\n// Showing the page changes nothing (the link is used only when the decision is confirmed).\n// → \"Respond\" (200, text/html) → SUB · Finish run (success). The token is never logged.\nconst p = $('Build page').first().json;\nreturn [{\n  json: {\n    outcome: 'success',\n    workflow_name: 'refund-decision',\n    event_type: 'refund/page',\n    execution_reference: $execution.id,\n    error_message: null,\n    details: { action: $('Check link').first().json.action },\n    event_row_id: null,\n    event_status: null,\n    status_code: 200,\n    body: p.html,\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          220,
+          860
+        ],
+        "id": "6052e69b-1b93-5104-8232-5af62acaadb9",
+        "name": "Ending: page shown"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: invalid link. Runs on the false output of \"Page valid?\": a malformed, unknown, used or expired link,\n// or a request that is no longer waiting. The page says only \"This link is no longer valid.\"\n// → \"Respond\" (410, text/html) → SUB · Finish run (rejected).\nconst link = $('Check link').first().json;\nreturn [{\n  json: {\n    outcome: 'rejected',\n    workflow_name: 'refund-decision',\n    event_type: 'refund/page',\n    execution_reference: $execution.id,\n    error_message: link.ok ? 'Link unknown, used, expired or request no longer pending' : 'Malformed link',\n    details: { link_format_ok: link.ok === true },\n    event_row_id: null,\n    event_status: null,\n    status_code: 410,\n    body: $('Build page').first().json.html,\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          660,
+          860
+        ],
+        "id": "7395f3ae-9f38-585f-8e76-656f27f9b5d2",
+        "name": "Ending: invalid link"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: database failure. Runs on the Error output of \"Find link\" (page) or \"Record decision\" (decision).\n// → \"Respond\" (500, text/html) → SUB · Finish run (error: Slack alert, then log).\nconst escapeHtml = (v) => String(v ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\").replace(/\"/g, \"&quot;\");\nconst page = (title, body) => `<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>${escapeHtml(title)}</title><style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1f2328}</style></head><body><h1>${escapeHtml(title)}</h1>${body}</body></html>`;\nconst reasonOf = (e) => { const err = typeof e.error === \"string\" ? { message: e.error } : (e.error || {}); return [...new Set([e.message, err.message, err.description].filter(Boolean))].join(\": \") || \"unknown error\"; };\nconst ran = (name) => { try { return $(name).isExecuted === true; } catch { return false; } };\nconst isPost = ran('Validate decision');\nreturn [{\n  json: {\n    outcome: 'error',\n    workflow_name: 'refund-decision',\n    event_type: isPost ? 'refund/decision' : 'refund/page',\n    execution_reference: $execution.id,\n    error_message: 'Refund decision database step failed: ' + reasonOf($input.first().json),\n    details: {},\n    event_row_id: null,\n    event_status: null,\n    status_code: 500,\n    body: page('Something went wrong', '<p>Nothing was decided. Please try the link again in a minute.</p>'),\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1100,
+          860
+        ],
+        "id": "b6bafc5f-a2e7-5960-9f68-e13db28c292c",
+        "name": "Ending: DB failure"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: invalid form. Runs on the false output of \"Form ok?\": nothing is recorded.\n// → \"Respond\" (400, text/html: the errors, escaped) → SUB · Finish run (rejected).\nconst escapeHtml = (v) => String(v ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\").replace(/\"/g, \"&quot;\");\nconst page = (title, body) => `<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>${escapeHtml(title)}</title><style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1f2328}</style></head><body><h1>${escapeHtml(title)}</h1>${body}</body></html>`;\nconst v = $('Validate decision').first().json;\nreturn [{\n  json: {\n    outcome: 'rejected',\n    workflow_name: 'refund-decision',\n    event_type: 'refund/decision',\n    execution_reference: $execution.id,\n    error_message: 'Invalid decision form: ' + v.errors.join('; '),\n    details: { errors: v.errors },\n    event_row_id: null,\n    event_status: null,\n    status_code: 400,\n    body: page('Please check the form', '<ul>' + v.errors.map((e) => '<li>' + escapeHtml(e) + '</li>').join('') + '</ul><p>Go back and try again.</p>'),\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1540,
+          860
+        ],
+        "id": "319eeb06-8979-5718-8f4b-48cfae2e7247",
+        "name": "Ending: invalid form"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: already decided. Runs on the false output of \"Recorded?\" (the link was already used, expired, or the\n// request was decided by someone else) or of \"Started?\" (the refund had already started). Nothing changes.\n// → \"Respond\" (409, text/html) → SUB · Finish run (skipped).\nconst escapeHtml = (v) => String(v ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\").replace(/\"/g, \"&quot;\");\nconst page = (title, body) => `<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>${escapeHtml(title)}</title><style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1f2328}</style></head><body><h1>${escapeHtml(title)}</h1>${body}</body></html>`;\nconst rec = $('Record decision').first().json;\nreturn [{\n  json: {\n    outcome: 'skipped',\n    workflow_name: 'refund-decision',\n    event_type: 'refund/decision',\n    execution_reference: $execution.id,\n    error_message: null,\n    details: { request_row_id: rec.request_row_id ?? null, recorded: rec.recorded === true },\n    event_row_id: null,\n    event_status: null,\n    status_code: 409,\n    body: page('This request was already decided.', '<p>Nothing was changed.</p>'),\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1980,
+          860
+        ],
+        "id": "3faf2236-c9de-5420-b6a1-a3ab6b6fef1f",
+        "name": "Ending: already decided"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: live mode. Runs on the true output of \"Live mode?\" (APP_MODE is not mock): real Shopify refunds are\n// not built yet, so nothing is faked. The decision stays recorded; refund_status stays not_started.\n// → \"Respond\" (501, text/html) → SUB · Finish run (error: Slack alert, then log).\nconst escapeHtml = (v) => String(v ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\").replace(/\"/g, \"&quot;\");\nconst page = (title, body) => `<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>${escapeHtml(title)}</title><style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1f2328}</style></head><body><h1>${escapeHtml(title)}</h1>${body}</body></html>`;\nconst rec = $('Record decision').first().json;\nreturn [{\n  json: {\n    outcome: 'error',\n    workflow_name: 'refund-decision',\n    event_type: 'refund/decision',\n    execution_reference: $execution.id,\n    error_message: 'Approved refund not run: live refunds are not built yet (APP_MODE is not mock)',\n    details: { request_row_id: rec.request_row_id, request_reference: rec.request_reference, decision: rec.decision },\n    event_row_id: null,\n    event_status: null,\n    status_code: 501,\n    body: page('Live refunds are not built yet.', '<p>The decision was saved. No refund was made.</p>'),\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2420,
+          860
+        ],
+        "id": "988d5351-e7ab-5656-afff-579e403db3bd",
+        "name": "Ending: live mode"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: refund failed. Runs after \"Mark refund failed\": \"Start refund\" or \"Save refund result\" failed, or\n// \"Verified?\" was false. The decision stays recorded; the customer is told nothing about a refund.\n// → \"Respond\" (500, text/html) → SUB · Finish run (error: Slack alert, then log).\nconst escapeHtml = (v) => String(v ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\").replace(/\"/g, \"&quot;\");\nconst page = (title, body) => `<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>${escapeHtml(title)}</title><style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1f2328}</style></head><body><h1>${escapeHtml(title)}</h1>${body}</body></html>`;\nconst reasonOf = (e) => { const err = typeof e.error === \"string\" ? { message: e.error } : (e.error || {}); return [...new Set([e.message, err.message, err.description].filter(Boolean))].join(\": \") || \"unknown error\"; };\nconst rec = $('Record decision').first().json;\nconst ran = (name) => { try { return $(name).isExecuted === true; } catch { return false; } };\nconst e = $input.first().json;\nlet reason = reasonOf(e);\nif (reason === 'unknown error' && ran('Build messages') && $('Build messages').first().json.verified === false) reason = 'refund could not be verified';\nreturn [{\n  json: {\n    outcome: 'error',\n    workflow_name: 'refund-decision',\n    event_type: 'refund/decision',\n    execution_reference: $execution.id,\n    error_message: 'Simulated refund failed after approval: ' + reason,\n    details: { request_row_id: rec.request_row_id, request_reference: rec.request_reference, decision: rec.decision, is_simulated: true },\n    event_row_id: null,\n    event_status: null,\n    status_code: 500,\n    body: page('Refund failed', '<p>The decision was saved, but the simulated refund failed. The team has been alerted.</p>'),\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2860,
+          860
+        ],
+        "id": "35c80d21-9620-5f66-a1b7-d8e681275739",
+        "name": "Ending: refund failed"
+      },
+      {
+        "parameters": {
+          "respondWith": "text",
+          "responseBody": "={{ $json.body }}",
+          "options": {
+            "responseCode": "={{ $json.status_code }}",
+            "responseHeaders": {
+              "entries": [
+                {
+                  "name": "Content-Type",
+                  "value": "text/html; charset=utf-8"
+                }
+              ]
+            }
+          }
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          3880,
+          860
+        ],
+        "id": "95a23e96-daca-5471-b2d2-026e41994956",
+        "name": "Respond"
+      },
+      {
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "subFinishRun0001",
+            "mode": "list",
+            "cachedResultName": "SUB · Finish run"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          4100,
+          860
+        ],
+        "id": "d4ad31c5-0244-5a0e-af6e-5ea00a38515e",
+        "name": "Finish run",
+        "notes": "SUB · Finish run: logs the ending to automation_logs; for errors it alerts Slack first."
+      }
+    ],
+    "connections": {
+      "Send customer email": {
+        "main": [
+          [
+            {
+              "node": "Slack text",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Slack text": {
+        "main": [
+          [
+            {
+              "node": "Slack: decision",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Respond": {
+        "main": [
+          [
+            {
+              "node": "Finish run",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Decision page requested": {
+        "main": [
+          [
+            {
+              "node": "Check link",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check link": {
+        "main": [
+          [
+            {
+              "node": "Link format ok?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Link format ok?": {
+        "main": [
+          [
+            {
+              "node": "Find link",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Build page",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Find link": {
+        "main": [
+          [
+            {
+              "node": "Build page",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ending: DB failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build page": {
+        "main": [
+          [
+            {
+              "node": "Page valid?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Page valid?": {
+        "main": [
+          [
+            {
+              "node": "Ending: page shown",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ending: invalid link",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Decision submitted": {
+        "main": [
+          [
+            {
+              "node": "Validate decision",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate decision": {
+        "main": [
+          [
+            {
+              "node": "Form ok?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Form ok?": {
+        "main": [
+          [
+            {
+              "node": "Record decision",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ending: invalid form",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Record decision": {
+        "main": [
+          [
+            {
+              "node": "Recorded?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ending: DB failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Recorded?": {
+        "main": [
+          [
+            {
+              "node": "Refund needed?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ending: already decided",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Refund needed?": {
+        "main": [
+          [
+            {
+              "node": "Live mode?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Build messages",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Live mode?": {
+        "main": [
+          [
+            {
+              "node": "Ending: live mode",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Start refund",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Start refund": {
+        "main": [
+          [
+            {
+              "node": "Started?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Mark refund failed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Started?": {
+        "main": [
+          [
+            {
+              "node": "Simulate refund",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ending: already decided",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Simulate refund": {
+        "main": [
+          [
+            {
+              "node": "Save refund result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Save refund result": {
+        "main": [
+          [
+            {
+              "node": "Build messages",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Mark refund failed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build messages": {
+        "main": [
+          [
+            {
+              "node": "Verified?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verified?": {
+        "main": [
+          [
+            {
+              "node": "Send customer email",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Mark refund failed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Mark refund failed": {
+        "main": [
+          [
+            {
+              "node": "Ending: refund failed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Slack: decision": {
+        "main": [
+          [
+            {
+              "node": "Ending: decided",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: page shown": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: invalid link": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: DB failure": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: invalid form": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: already decided": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: live mode": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: refund failed": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: decided": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate",
+      "timezone": "Asia/Kolkata",
+      "availableInMCP": true
+    },
+    "staticData": null,
+    "meta": null,
+    "nodeGroups": [],
+    "pinData": {},
+    "versionId": "78a49aa6-03aa-4412-b525-8998ea3dd9bf",
+    "activeVersionId": "78a49aa6-03aa-4412-b525-8998ea3dd9bf",
+    "versionCounter": 2,
+    "triggerCount": 2,
+    "sourceWorkflowId": null,
+    "tags": [],
+    "shared": [
+      {
+        "updatedAt": "2026-12-10T04:36:14.803Z",
+        "createdAt": "2026-12-10T04:36:14.803Z",
+        "role": "workflow:owner",
+        "workflowId": "m3bRefundDecide1",
+        "projectId": "BoriXBKZVwHUVxeU",
+        "project": {
+          "updatedAt": "2026-11-29T12:19:41.389Z",
+          "createdAt": "2026-11-29T09:38:00.704Z",
+          "id": "BoriXBKZVwHUVxeU",
+          "name": "Rudra Bhardwaj <rudra.bhardwaj3154@gmail.com>",
+          "type": "personal",
+          "icon": null,
+          "description": null,
+          "customTelemetryTags": [],
+          "creatorId": "ed3481d3-ca94-4c67-a708-c361b097a1f9"
+        }
+      }
+    ],
+    "versionMetadata": {
+      "name": "Module 3b 2",
+      "description": ""
+    }
+  }
+]

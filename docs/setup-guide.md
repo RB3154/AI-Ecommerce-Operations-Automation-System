@@ -70,12 +70,13 @@ To switch AI off, set `AI_PROVIDER=none` in `.env` and run `docker compose up -d
 
 No Slack yet? Save a placeholder token. Notifications then fail and the run is logged as `partial`, but orders are still processed.
 
-**`Support webhook secret`** and **`Recommendation webhook secret`** (type: Header Auth): the shared secrets that Module 2b and Module 5 require on their webhooks.
+**`Support webhook secret`**, **`Recommendation webhook secret`** and **`Returns webhook secret`** (type: Header Auth): the shared secrets that Module 2b, Module 5 and Module 3a require on their webhooks.
 
 | Credential | Header name | Value |
 |---|---|---|
 | Support webhook secret | `X-Support-Secret` | `SUPPORT_WEBHOOK_SECRET` from `.env` |
 | Recommendation webhook secret | `X-Recommend-Secret` | `RECOMMEND_WEBHOOK_SECRET` from `.env` |
+| Returns webhook secret | `X-Returns-Secret` | `RETURNS_WEBHOOK_SECRET` from `.env` |
 
 Generate each value with `openssl rand -hex 24`. Requests without the right header are refused by n8n (403) before the workflow runs. The secret belongs to the store's **backend** only. Never put it in a web page, and pass only the email of a customer the backend has signed in.
 
@@ -95,6 +96,8 @@ docker compose exec n8n n8n publish:workflow --id=7utvIInyxWOTKjfS   # Module 6a
 docker compose exec n8n n8n publish:workflow --id=8Fo5Dhrh85jF2IyT   # Module 6b · Daily Inventory Report (starts the 09:00 schedule)
 docker compose exec n8n n8n publish:workflow --id=m2bSupportFlow01   # Module 2b · AI Customer Support
 docker compose exec n8n n8n publish:workflow --id=m5RecommendFlw01   # Module 5 · Product Recommendations
+docker compose exec n8n n8n publish:workflow --id=m3aReturnsFlow01   # Module 3a · Return requests
+docker compose exec n8n n8n publish:workflow --id=m3bRefundDecide1   # Module 3b · Refund decision (the Approve/Reject page)
 docker compose exec n8n n8n publish:workflow --id=m7BizReportFlow1   # Module 7 · Business Report (starts the 09:15 / Monday 09:30 schedules)
 docker compose restart n8n
 ```
@@ -117,11 +120,40 @@ The scenarios that were run (duplicates, invalid payload, bad signature, DB fail
 After testing, reset the business data with the reset command below, so that order #1011 can be sent again as a new order.
 
 
+### Send a test return request and approve it (Module 3)
+On a database created before 10 Dec 2026, first run the migration once:
+
+```bash
+docker compose exec -T postgres psql -U db_admin -d ecommerce -v ON_ERROR_STOP=1 -f /database/migrations/2026-12-10-module-3.sql
+```
+
+(`/database` is the project's `database/` folder as the Postgres container sees it. This works as written in PowerShell and cmd. In **Git Bash**, put `MSYS_NO_PATHCONV=1 ` in front of the command, otherwise Git Bash rewrites `/database/...` into a Windows path and psql can't find the file. The same applies to every `-f /database/...` command in this guide.)
+
+Optional test orders for Priya (`#T3001`–`#T3004`, marked simulated), so test refunds never touch the seeded orders. The `tests/` folder is not visible inside the container, so the file is piped in. Bash / Git Bash:
+
+```bash
+docker compose exec -T postgres psql -U db_admin -d ecommerce -v ON_ERROR_STOP=1 < tests/module-3/e2e-orders.sql
+```
+
+Windows PowerShell (it has no `<` redirect):
+
+```powershell
+Get-Content -Raw tests/module-3/e2e-orders.sql | docker compose exec -T postgres psql -U db_admin -d ecommerce -v ON_ERROR_STOP=1
+```
+
+Then send a request:
+
+```bash
+python tests/module-3/send_return.py send --order T3001 --sku FTW-RS-005 --reason "The sole arrived torn"
+```
+
+The reply comes straight back (`eligible_for_review`, `ineligible` or `needs_human_review`). Priya gets an email in Mailpit, and Slack gets the request with **✅ Approve** and **❌ Reject** links (one-time, valid for 7 days). Click one: a page opens in the browser with the customer's words, the amount and a "Simulated" banner. Type your name (and a reason when rejecting) and confirm. An approved refund is simulated (`SIM-…`), checked, saved, emailed and posted to Slack. A second click says "This link is no longer valid." The links point at `http://localhost:5679` (setting `returns.decision_base_url`), so they work only on this computer.
+
 ### Send a test recommendation request (Module 5)
 On a database created before 9 Dec 2026, first run the migration once:
 
 ```bash
-docker compose exec -T postgres psql -U db_admin -d ecommerce -v ON_ERROR_STOP=1 < database/migrations/2026-12-09-module-5.sql
+docker compose exec -T postgres psql -U db_admin -d ecommerce -v ON_ERROR_STOP=1 -f /database/migrations/2026-12-09-module-5.sql
 ```
 
 Then send a request:
@@ -132,6 +164,18 @@ python tests/module-5/send_recommend.py "Running shoes" --email aditya.rao@examp
 ```
 
 The reply comes straight back (up to 3 products, with prices and stock from the database, marked `simulated`). The request is saved in `recommendation_requests`, and the ending in `automation_logs`. No Slack or email is sent, unless something breaks on our side (then a Slack alert).
+
+### After changing a policy text (rebuild the knowledge base)
+The support AI answers from the Qdrant collection `support_kb`. After editing a file in `ai/knowledge-base/`:
+
+```bash
+node scripts/build-knowledge-json.js
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U db_admin -d ecommerce -f /database/migrations/2026-12-04-module-2.sql
+docker compose exec -T -e N8N_RUNNERS_BROKER_PORT=5691 n8n n8n execute --id=m2aKnowledgeBas1
+node tests/module-2/retrieval-check.js
+```
+
+The third line runs **Module 2a · Build Knowledge Base** (you can also open it in n8n and click *Rebuild knowledge base*). The extra port setting is needed because the running n8n already uses the default internal port; without it the run stops before doing anything. 2a checks Ollama first, rebuilds the collection, and fails (with a Slack alert) if the point count doesn't match.
 
 ## Ollama: GPU or CPU (Phase 3)
 Ollama turns text into vectors for the support knowledge base, using the model `bge-m3`. It can run on an

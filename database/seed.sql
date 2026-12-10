@@ -44,7 +44,9 @@ INSERT INTO settings (key, value, description) VALUES
   ('reporting', '{"owner_email": "owner@mock-store.local"}',
    'Who receives the daily and weekly business report (Module 7)'),
   ('recommendations', '{"over_budget_percent": 10, "max_over_budget_picks": 1, "max_candidates": 500}',
-   'Product recommendations (Module 5): up to this % over the customer''s budget, at most this many such picks (always labelled), and at most this many products passed to ranking');
+   'Product recommendations (Module 5): up to this % over the customer''s budget, at most this many such picks (always labelled), and at most this many products passed to ranking'),
+  ('returns', '{"link_expiry_days": 7, "decision_base_url": "http://localhost:5679"}',
+   'Returns (Module 3): Approve/Reject links expire after this many days; the links point at this n8n address');
 
 -- --------------------------------------------------------------- customers
 INSERT INTO customers (shopify_customer_id, name, email, phone, is_simulated)
