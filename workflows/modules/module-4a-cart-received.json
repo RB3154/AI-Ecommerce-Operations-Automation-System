@@ -1,0 +1,757 @@
+[
+  {
+    "updatedAt": "2026-12-10T12:22:35.072Z",
+    "createdAt": "2026-12-10T12:22:35.072Z",
+    "id": "m4aCartReceived1",
+    "name": "Module 4a · Cart received",
+    "description": "Shopify checkouts/create webhook (abandoned cart). The guard checks the signature and repeats; the checkout is validated, the cart total is computed by code, and the cart is saved as pending (once per checkout). No email is sent here: Module 4b sends at most 2 reminders later, only to shoppers who ticked the marketing box.",
+    "active": true,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {
+          "content": "## ① Security guard\nReally from Shopify? Seen this delivery before?",
+          "height": 376,
+          "width": 692,
+          "color": 6
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -56,
+          -176
+        ],
+        "id": "9a61b671-87ea-5224-b193-ebf3dd50679c",
+        "name": "① Security guard"
+      },
+      {
+        "parameters": {
+          "content": "## ② Check & save the cart\nCheck the checkout, skip paid ones, total computed by code, save it as pending. No email here: Module 4b sends the reminders.",
+          "height": 376,
+          "width": 1412,
+          "color": 4
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          664,
+          -176
+        ],
+        "id": "b6b380f8-cd28-57cd-a227-9b7bdca25724",
+        "name": "② Check & save the cart"
+      },
+      {
+        "parameters": {
+          "content": "## Endings\nDuplicate → 200 · bad signature → 401 · invalid → 400 · already paid → 200 · saved → 200 · database failed → 500 + Slack alert.",
+          "height": 300,
+          "width": 2372,
+          "color": 7
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          424,
+          300
+        ],
+        "id": "1c82463d-e1d7-5471-9c7a-691d982885d5",
+        "name": "Endings"
+      },
+      {
+        "parameters": {
+          "content": "## ③ Reply, then paperwork\nOne reply for every ending, then SUB · Finish run logs it.",
+          "height": 300,
+          "width": 452,
+          "color": 2
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          2824,
+          300
+        ],
+        "id": "f1f2ca91-97e0-5115-84ae-53f99f01f702",
+        "name": "③ Reply, then paperwork"
+      },
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "shopify/checkouts-create",
+          "responseMode": "responseNode",
+          "options": {
+            "rawBody": true
+          }
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "5cbcd3c6-3e52-566a-a9dd-61fe3aedb3c1",
+        "name": "Webhook",
+        "webhookId": "b4dcf2b0-c321-5029-9571-0f5042a2b29c"
+      },
+      {
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "MAIbciX6PaG4JlFj",
+            "mode": "list",
+            "cachedResultUrl": "/workflow/MAIbciX6PaG4JlFj",
+            "cachedResultName": "SUB · Shopify Webhook Guard"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          240,
+          0
+        ],
+        "id": "75087aa7-3521-5695-8131-3d3c68752016",
+        "name": "Guard: verify + de-duplicate",
+        "notes": "SUB · Shopify Webhook Guard: checks the HMAC signature and claims the webhook id (process / duplicate / rejected)."
+      },
+      {
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.verdict }}",
+                      "rightValue": "process",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      },
+                      "id": "10a07879-2fd4-5b02-b5c9-43c8ac56af18"
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "process"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.verdict }}",
+                      "rightValue": "duplicate",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      },
+                      "id": "0b9ae5c3-b754-53ee-9e4f-590c186c1d30"
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "duplicate"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.verdict }}",
+                      "rightValue": "rejected",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      },
+                      "id": "06489398-1aa6-5dbc-ad45-cea23c1610b0"
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "rejected"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          480,
+          0
+        ],
+        "id": "1fff3044-c94a-5994-b169-21043931b1c4",
+        "name": "Route by verdict"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Module 4a · Cart received, Stage 2\n// n8n node: \"Validate checkout\" (Code node, Mode: Run Once for All Items, Language: JavaScript)\n// Runs on the \"process\" output of \"Route by verdict\" (so the Shopify signature is already verified).\n//\n// Checks the checkouts/create body BEFORE anything is stored, and cleans it.\n// The cart value is computed HERE from quantity x price (never taken from Shopify's total or the AI).\n// Output: { ok, errors, completed, guard, checkout }\n// Bad email / URL / name are not errors: they become null (the cart is still saved, it just can't be emailed).\n\nconst g = $input.first().json;               // the guard's output: { verdict, webhook_id, topic, body, event_row_id, ... }\nconst b = g.body || {};\nconst errors = [];\n\nconst MAX_ID_DIGITS = 20;\nconst MAX_LINES = 50;\nconst MAX_QTY = 1000;\nconst MAX_PRICE = 10000000;\nconst MAX_TITLE = 200;\nconst MAX_NAME = 40;\nconst MAX_BIGINT = 9223372036854775807n;    // checkout_id is a BIGINT\nconst MAX_TOTAL_PAISE = 1000000000000;       // cart_value NUMERIC(12,2) holds less than 10,000,000,000\nconst MAX_EMAIL = 254;\nconst MAX_URL = 2000;\nconst FUTURE_SLACK_MS = 5 * 60 * 1000;      // a date up to 5 minutes ahead is clock drift; more is ignored\n\nif (g.topic && g.topic !== 'checkouts/create') {\n  errors.push(`Unexpected topic \"${g.topic}\" (this endpoint only accepts checkouts/create)`);\n}\n\nconst idText = String(b.id ?? '');\nif (!new RegExp(`^\\\\d{1,${MAX_ID_DIGITS}}$`).test(idText) || BigInt(idText || '0') > MAX_BIGINT) {\n  errors.push('Missing or invalid checkout id');\n}\n\nconst optId = (v) => (/^\\d{1,20}$/.test(String(v ?? '')) ? String(v) : null);\nconst text = (v, max) => {\n  if (typeof v !== 'string') return null;\n  const t = v.trim();\n  return t === '' ? null : t.slice(0, max);\n};\n\n// Line items: each needs a title, a whole quantity 1..1000 and a price 0..10,000,000.\nconst lines = [];\nconst raw = Array.isArray(b.line_items) ? b.line_items : [];\nif (raw.length === 0) errors.push('The checkout has no line items');\nelse if (raw.length > MAX_LINES) errors.push(`Too many line items (${raw.length}, max ${MAX_LINES})`);\nelse {\n  raw.forEach((li, i) => {\n    const n = i + 1;\n    const title = text(li && li.title, MAX_TITLE);\n    const qty = li ? li.quantity : undefined;\n    const price = Number(li ? li.price : NaN);\n    if (!title) errors.push(`Line item ${n}: title is missing`);\n    if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) errors.push(`Line item ${n}: quantity must be a whole number 1-${MAX_QTY}`);\n    if (li == null || li.price === null || li.price === '' || !Number.isFinite(price) || price < 0 || price > MAX_PRICE) {\n      errors.push(`Line item ${n}: price must be 0-${MAX_PRICE}`);\n    }\n    lines.push({\n      product_id: optId(li && li.product_id), variant_id: optId(li && li.variant_id),\n      sku: text(li && li.sku, 50), title, quantity: qty, price,\n    });\n  });\n}\n\n// Money in whole paise, so 0.1 + 0.2 style float errors cannot creep into the total.\nconst paise = lines.reduce((sum, l) => sum + Math.round(l.quantity * l.price * 100), 0);\nconst cartValue = Math.round(paise) / 100;\nif (paise >= MAX_TOTAL_PAISE) errors.push('The cart total is too large (10,000,000,000 or more)');\n\n// Security fix M1: the first name is typed by the shopper and printed in the email (\"Hi <name>\"), so it is kept only\n// if it looks like a name: letters (any language), spaces, . ' - and at most 40 characters. No digits, links, @ or\n// markup. Anything else becomes null, and the email says \"Hi there\".\nconst nameRaw = typeof (b.customer && b.customer.first_name) === 'string' ? b.customer.first_name.trim() : '';\nconst firstName = nameRaw.length <= MAX_NAME && /^\\p{L}[\\p{L}\\p{M} .'’-]*$/u.test(nameRaw) ? nameRaw : null;\n\nconst emailRaw = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';\nconst email = emailRaw.length <= MAX_EMAIL && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailRaw) ? emailRaw : null;\n\nconst url = typeof b.abandoned_checkout_url === 'string' ? b.abandoned_checkout_url.trim() : '';\nconst recoveryUrl = url.length <= MAX_URL && /^https?:\\/\\//i.test(url) ? url : null;\n\n// Shopify marks \"currency\" deprecated and says to use presentment_currency (the shopper's currency).\nconst isCode = (v) => typeof v === 'string' && /^[A-Z]{3}$/.test(v);\nconst currency = isCode(b.presentment_currency) ? b.presentment_currency : (isCode(b.currency) ? b.currency : 'INR');\n\n// When was the cart left? Shopify's updated_at (last activity), else created_at, else now.\nconst now = Date.now();\nconst pickDate = (...vals) => {\n  for (const v of vals) {\n    const t = typeof v === 'string' ? Date.parse(v) : NaN;\n    if (Number.isFinite(t) && t <= now + FUTURE_SLACK_MS) return new Date(t).toISOString();\n    if (Number.isFinite(t)) return new Date(now).toISOString();   // far in the future: not trusted\n  }\n  return new Date(now).toISOString();\n};\n\nreturn [{\n  json: {\n    ok: errors.length === 0,\n    errors,\n    completed: b.completed_at !== null && b.completed_at !== undefined && b.completed_at !== '',\n    guard: g,\n    checkout: {\n      checkout_id: errors.some((e) => e.includes('checkout id')) ? null : idText,\n      email,\n      first_name: firstName,\n      accepts_marketing: b.buyer_accepts_marketing === true,     // only a real true counts as consent\n      recovery_url: recoveryUrl,\n      currency,\n      abandoned_at: pickDate(b.updated_at, b.created_at),\n      line_items: lines,\n      cart_value: cartValue,\n      is_simulated: ($env.APP_MODE || 'mock') !== 'live',\n    },\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          720,
+          0
+        ],
+        "id": "b4827048-eda5-5c43-989a-cb34b757a203",
+        "name": "Validate checkout"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.ok }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                },
+                "id": "e6afe78f-f6d3-5a14-bd91-bf3933d8926a"
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": false,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          960,
+          0
+        ],
+        "id": "c1b0aa52-10fa-5edd-9132-ec26fa7e8070",
+        "name": "Checkout valid?"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.completed }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                },
+                "id": "d59bd7e7-fe3a-5efb-aac9-252e93d6f1c3"
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": false,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          1200,
+          0
+        ],
+        "id": "eb5f24f1-8e68-5f02-8c8e-53a3c1ba2845",
+        "name": "Already paid?"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "-- Module 4a · Cart received\n-- n8n node: \"Save cart\" (Postgres, Execute Query, Query Parameters)\n-- Params, in order: checkout_id, email (empty = none), first_name (empty = none), accepts_marketing (true/false),\n--                   recovery_url (empty = none), currency, line_items (JSON text), cart_value, abandoned_at (ISO),\n--                   is_simulated (true/false)\n-- Returns ONE row: cart_row_id (null unless new), save_result (new | duplicate), customer_found.\n-- The customer is matched by email (lower-case); a guest keeps customer_id NULL, the email stays in checkout_data.\n-- The first reminder is due first_contact_after_hours after the cart was left (from the abandoned_cart setting).\n-- ON CONFLICT (checkout_id) DO NOTHING: a checkout already saved is never reset (Shopify may send it again).\nWITH cfg AS (\n  SELECT (value ->> 'first_contact_after_hours')::int AS first_hours FROM settings WHERE key = 'abandoned_cart'\n), cust AS (\n  SELECT id FROM customers WHERE lower(email) = lower(nullif($2, ''))\n), ins AS (\n  INSERT INTO abandoned_carts (checkout_id, customer_id, cart_value, currency, cart_items, recovery_url, recovery_status,\n                               recovery_attempts, next_follow_up_at, checkout_data, is_simulated, created_at, updated_at,\n                               accepts_marketing)\n  SELECT $1::bigint, (SELECT id FROM cust), $8::numeric, $6, $7::jsonb, nullif($5, ''), 'pending', 0,\n         $9::timestamptz + make_interval(hours => cfg.first_hours),\n         jsonb_build_object('email', nullif($2, ''), 'first_name', nullif($3, ''), 'source', 'checkouts/create'),\n         $10::boolean, $9::timestamptz, now(), $4::boolean\n  FROM cfg\n  ON CONFLICT (checkout_id) DO NOTHING\n  RETURNING id\n)\nSELECT (SELECT id FROM ins) AS cart_row_id,\n       CASE WHEN EXISTS (SELECT 1 FROM ins) THEN 'new' ELSE 'duplicate' END AS save_result,\n       EXISTS (SELECT 1 FROM cust) AS customer_found;\n",
+          "options": {
+            "queryReplacement": "={{ [ $json.checkout.checkout_id, $json.checkout.email || '', $json.checkout.first_name || '', String($json.checkout.accepts_marketing), $json.checkout.recovery_url || '', $json.checkout.currency, JSON.stringify($json.checkout.line_items), String($json.checkout.cart_value), $json.checkout.abandoned_at, String($json.checkout.is_simulated) ] }}"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.8,
+        "position": [
+          1440,
+          0
+        ],
+        "id": "d4ffaedc-1d24-5703-8714-485a5996b354",
+        "name": "Save cart",
+        "credentials": {
+          "postgres": {
+            "id": "FSAEUXbCbVPIHYm1",
+            "name": "Ecommerce DB"
+          }
+        },
+        "onError": "continueErrorOutput",
+        "retryOnFail": true,
+        "waitBetweenTries": 2000
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.save_result }}",
+                "rightValue": "new",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "id": "59167787-a2d0-5d0d-afa7-0723bc71f397"
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": false,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          1680,
+          0
+        ],
+        "id": "ac851d59-b8cb-5736-8c89-c3909cfe2712",
+        "name": "Saved as new?"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: duplicate webhook. Runs on the \"duplicate\" output of \"Route by verdict\". → \"Reply\" (200) → SUB · Finish run.\n// Shopify re-sent a delivery we already received (same X-Shopify-Webhook-Id). Nothing was done twice.\nconst g = $('Guard: verify + de-duplicate').first().json;\nconst id = g.body && g.body.id !== undefined ? String(g.body.id) : null;\n\nreturn [{\n  json: {\n    workflow_name: 'cart-received',\n    event_type: 'checkouts/create',\n    outcome: 'skipped',\n    execution_reference: $execution.id,\n    error_message: null,\n    details: { reason: g.reason, webhook_id: g.webhook_id, checkout_id: id },\n    event_row_id: null,      // leave the original delivery's status as it is\n    event_status: null,\n    status_code: 200,\n    body: { status: 'duplicate' },\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          480,
+          440
+        ],
+        "id": "7ef7e542-bef5-5b45-87ea-eb3d88708ab9",
+        "name": "Ending: duplicate webhook"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: rejected. Runs on the \"rejected\" output of \"Route by verdict\". → \"Reply\" (401) → SUB · Finish run (no alert).\n// The signature check failed: not from our Shopify store, or the body was altered. Nothing was stored.\nconst g = $('Guard: verify + de-duplicate').first().json;\n\nreturn [{\n  json: {\n    workflow_name: 'cart-received',\n    event_type: 'checkouts/create',\n    outcome: 'rejected',\n    execution_reference: $execution.id,\n    error_message: 'Webhook rejected: ' + g.reason,\n    details: { reason: 'invalid_signature', shop_domain: g.shop_domain ?? null, webhook_id: g.webhook_id ?? null },\n    event_row_id: null,      // a rejected webhook is never recorded in processed_events\n    event_status: null,\n    status_code: 401,\n    body: { status: 'rejected', reason: g.reason },\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          810,
+          440
+        ],
+        "id": "ac2ecde8-7433-55f1-aafc-07c4a4eaad22",
+        "name": "Ending: rejected"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: invalid checkout. Runs on the false output of \"Checkout valid?\". → \"Reply\" (400) → SUB · Finish run (no alert).\n// Nothing was stored; the delivery is marked failed.\nconst v = $('Validate checkout').first().json;\nconst g = v.guard || {};\nconst s = null;\n// Log details: ids and counts only, never the email or the name.\nconst c = v.checkout || {};\nconst details = {\n  checkout_id: c.checkout_id ?? null,\n  cart_row_id: s ? s.cart_row_id ?? null : null,\n  customer_found: s ? s.customer_found ?? null : null,\n  accepts_marketing: c.accepts_marketing ?? null,\n  line_count: Array.isArray(c.line_items) ? c.line_items.length : 0,\n  cart_value: c.cart_value ?? null,\n  webhook_id: g.webhook_id ?? null,\n  is_simulated: c.is_simulated ?? true,\n};\ndetails.errors = v.errors;\n\nreturn [{\n  json: {\n    workflow_name: 'cart-received',\n    event_type: 'checkouts/create',\n    outcome: 'rejected',\n    execution_reference: $execution.id,\n    error_message: 'Invalid checkout: ' + v.errors.join('; '),\n    details,\n    event_row_id: g.event_row_id ?? null,\n    event_status: 'failed',\n    status_code: 400,\n    body: { status: 'invalid', errors: v.errors },\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1140,
+          440
+        ],
+        "id": "2dd62ba0-b4c0-567b-a7c2-a62960d1e8e5",
+        "name": "Ending: invalid checkout"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: already completed. Runs on the true output of \"Already paid?\". → \"Reply\" (200) → SUB · Finish run.\n// Shopify says this checkout was completed (paid), so there is nothing to recover. Not saved.\nconst v = $('Validate checkout').first().json;\nconst g = v.guard || {};\nconst s = null;\n// Log details: ids and counts only, never the email or the name.\nconst c = v.checkout || {};\nconst details = {\n  checkout_id: c.checkout_id ?? null,\n  cart_row_id: s ? s.cart_row_id ?? null : null,\n  customer_found: s ? s.customer_found ?? null : null,\n  accepts_marketing: c.accepts_marketing ?? null,\n  line_count: Array.isArray(c.line_items) ? c.line_items.length : 0,\n  cart_value: c.cart_value ?? null,\n  webhook_id: g.webhook_id ?? null,\n  is_simulated: c.is_simulated ?? true,\n};\ndetails.reason = 'checkout already completed';\n\nreturn [{\n  json: {\n    workflow_name: 'cart-received',\n    event_type: 'checkouts/create',\n    outcome: 'skipped',\n    execution_reference: $execution.id,\n    error_message: null,\n    details,\n    event_row_id: g.event_row_id ?? null,\n    event_status: 'completed',\n    status_code: 200,\n    body: { status: 'already_completed' },\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1470,
+          440
+        ],
+        "id": "7798f783-12d2-50d0-acea-e89e6a67b8e3",
+        "name": "Ending: already completed"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: DB failure. Runs on the Error output of \"Save cart\". → \"Reply\" (500) → SUB · Finish run\n// (error: Slack alert first, then log). The cart could NOT be saved; Shopify will retry, and the retry is\n// let through because the delivery is marked failed.\nconst e = $input.first().json;                    // the error item from \"Save cart\"\nconst v = $('Validate checkout').first().json;\nconst g = v.guard || {};\nconst s = null;\n// n8n hands errors over in different shapes: {message}, {error: \"msg\"} or {message, error: {description}}.\nconst err = typeof e.error === 'string' ? { message: e.error } : (e.error || {});\nconst reason = [...new Set([e.message, err.message, err.description].filter(Boolean))].join(': ') || 'unknown error';\n// Log details: ids and counts only, never the email or the name.\nconst c = v.checkout || {};\nconst details = {\n  checkout_id: c.checkout_id ?? null,\n  cart_row_id: s ? s.cart_row_id ?? null : null,\n  customer_found: s ? s.customer_found ?? null : null,\n  accepts_marketing: c.accepts_marketing ?? null,\n  line_count: Array.isArray(c.line_items) ? c.line_items.length : 0,\n  cart_value: c.cart_value ?? null,\n  webhook_id: g.webhook_id ?? null,\n  is_simulated: c.is_simulated ?? true,\n};\n\nreturn [{\n  json: {\n    workflow_name: 'cart-received',\n    event_type: 'checkouts/create',\n    outcome: 'error',\n    execution_reference: $execution.id,\n    error_message: 'Saving the cart failed: ' + reason,\n    details,\n    event_row_id: g.event_row_id ?? null,\n    event_status: 'failed',\n    status_code: 500,\n    body: { status: 'error', reason: 'Cart could not be stored; please retry' },\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1800,
+          440
+        ],
+        "id": "5be2f91d-d361-5ace-896e-ea09c1db4a37",
+        "name": "Ending: DB failure"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: duplicate checkout. Runs when \"Save cart\" returned save_result = duplicate. → \"Reply\" (200) → SUB · Finish run.\n// A new delivery (new webhook id) for a checkout we already have. The saved cart is left exactly as it was,\n// so a cart that was already reminded is never reset.\nconst v = $('Validate checkout').first().json;\nconst g = v.guard || {};\nconst s = $('Save cart').first().json;\n// Log details: ids and counts only, never the email or the name.\nconst c = v.checkout || {};\nconst details = {\n  checkout_id: c.checkout_id ?? null,\n  cart_row_id: s ? s.cart_row_id ?? null : null,\n  customer_found: s ? s.customer_found ?? null : null,\n  accepts_marketing: c.accepts_marketing ?? null,\n  line_count: Array.isArray(c.line_items) ? c.line_items.length : 0,\n  cart_value: c.cart_value ?? null,\n  webhook_id: g.webhook_id ?? null,\n  is_simulated: c.is_simulated ?? true,\n};\ndetails.reason = 'checkout already saved';\n\nreturn [{\n  json: {\n    workflow_name: 'cart-received',\n    event_type: 'checkouts/create',\n    outcome: 'skipped',\n    execution_reference: $execution.id,\n    error_message: null,\n    details,\n    event_row_id: g.event_row_id ?? null,\n    event_status: 'completed',\n    status_code: 200,\n    body: { status: 'duplicate' },\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2130,
+          440
+        ],
+        "id": "4c000627-1546-54d2-b81f-813fd5025f23",
+        "name": "Ending: duplicate checkout"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Ending: saved. Runs after \"Save cart\" returned save_result = new. → \"Reply\" (200) → SUB · Finish run.\n// The cart is stored as pending; Module 4b sends the reminders later. No email is sent here.\nconst v = $('Validate checkout').first().json;\nconst g = v.guard || {};\nconst s = $('Save cart').first().json;\n// Log details: ids and counts only, never the email or the name.\nconst c = v.checkout || {};\nconst details = {\n  checkout_id: c.checkout_id ?? null,\n  cart_row_id: s ? s.cart_row_id ?? null : null,\n  customer_found: s ? s.customer_found ?? null : null,\n  accepts_marketing: c.accepts_marketing ?? null,\n  line_count: Array.isArray(c.line_items) ? c.line_items.length : 0,\n  cart_value: c.cart_value ?? null,\n  webhook_id: g.webhook_id ?? null,\n  is_simulated: c.is_simulated ?? true,\n};\n\nreturn [{\n  json: {\n    workflow_name: 'cart-received',\n    event_type: 'checkouts/create',\n    outcome: 'success',\n    execution_reference: $execution.id,\n    error_message: null,\n    details,\n    event_row_id: g.event_row_id ?? null,\n    event_status: 'completed',\n    status_code: 200,\n    body: { status: 'saved', simulated: details.is_simulated },\n  },\n}];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2460,
+          440
+        ],
+        "id": "5219e497-7c50-57bd-bd09-787c45595fb5",
+        "name": "Ending: saved"
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ $json.body }}",
+          "options": {
+            "responseCode": "={{ $json.status_code }}"
+          }
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          2880,
+          440
+        ],
+        "id": "a655e1fc-af3c-5757-8a51-e74ffa1b1b1c",
+        "name": "Reply"
+      },
+      {
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "subFinishRun0001",
+            "mode": "list",
+            "cachedResultName": "SUB · Finish run"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          3100,
+          440
+        ],
+        "id": "b87c58b3-e24a-5d91-946d-c54a2408074d",
+        "name": "Finish run",
+        "notes": "SUB · Finish run: logs the ending to automation_logs; for errors it alerts Slack first."
+      }
+    ],
+    "connections": {
+      "Reply": {
+        "main": [
+          [
+            {
+              "node": "Finish run",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Guard: verify + de-duplicate",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Guard: verify + de-duplicate": {
+        "main": [
+          [
+            {
+              "node": "Route by verdict",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Route by verdict": {
+        "main": [
+          [
+            {
+              "node": "Validate checkout",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ending: duplicate webhook",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ending: rejected",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate checkout": {
+        "main": [
+          [
+            {
+              "node": "Checkout valid?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Checkout valid?": {
+        "main": [
+          [
+            {
+              "node": "Already paid?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ending: invalid checkout",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Already paid?": {
+        "main": [
+          [
+            {
+              "node": "Ending: already completed",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Save cart",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Save cart": {
+        "main": [
+          [
+            {
+              "node": "Saved as new?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ending: DB failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Saved as new?": {
+        "main": [
+          [
+            {
+              "node": "Ending: saved",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ending: duplicate checkout",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: duplicate webhook": {
+        "main": [
+          [
+            {
+              "node": "Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: rejected": {
+        "main": [
+          [
+            {
+              "node": "Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: invalid checkout": {
+        "main": [
+          [
+            {
+              "node": "Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: already completed": {
+        "main": [
+          [
+            {
+              "node": "Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: DB failure": {
+        "main": [
+          [
+            {
+              "node": "Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: duplicate checkout": {
+        "main": [
+          [
+            {
+              "node": "Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ending: saved": {
+        "main": [
+          [
+            {
+              "node": "Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate",
+      "timezone": "Asia/Kolkata",
+      "availableInMCP": true
+    },
+    "staticData": null,
+    "meta": null,
+    "nodeGroups": [],
+    "pinData": {},
+    "versionId": "5e7d4170-8676-4578-8c9f-4265b3afeb04",
+    "activeVersionId": "5e7d4170-8676-4578-8c9f-4265b3afeb04",
+    "versionCounter": 2,
+    "triggerCount": 1,
+    "sourceWorkflowId": null,
+    "tags": [],
+    "shared": [
+      {
+        "updatedAt": "2026-12-10T12:22:35.072Z",
+        "createdAt": "2026-12-10T12:22:35.072Z",
+        "role": "workflow:owner",
+        "workflowId": "m4aCartReceived1",
+        "projectId": "BoriXBKZVwHUVxeU",
+        "project": {
+          "updatedAt": "2026-11-29T12:19:41.389Z",
+          "createdAt": "2026-11-29T09:38:00.704Z",
+          "id": "BoriXBKZVwHUVxeU",
+          "name": "Rudra Bhardwaj <rudra.bhardwaj3154@gmail.com>",
+          "type": "personal",
+          "icon": null,
+          "description": null,
+          "customTelemetryTags": [],
+          "creatorId": "ed3481d3-ca94-4c67-a708-c361b097a1f9"
+        }
+      }
+    ],
+    "versionMetadata": {
+      "name": "Security fixes M1 + L2",
+      "description": "Validate checkout: first name kept only if it looks like a name (else \"Hi there\"); checkout id above BIGINT max and totals of 10,000,000,000+ are a 400 instead of a 500."
+    }
+  }
+]

@@ -1,0 +1,29 @@
+{
+  "id": 3300009151,
+  "token": "test-checkout-3300009151",
+  "cart_token": "test-cart-3300009151",
+  "email": "neha.kapoor@example.com",
+  "buyer_accepts_marketing": true,
+  "created_at": "2026-12-10T12:32:35+00:00",
+  "updated_at": "2026-12-10T12:32:35+00:00",
+  "completed_at": "2026-12-10T12:32:35+00:00",
+  "currency": "INR",
+  "total_price": "7499.00",
+  "abandoned_checkout_url": "https://mock-store.local/checkouts/recover/test-3300009151",
+  "customer": {
+    "id": 7000000007,
+    "email": "neha.kapoor@example.com",
+    "first_name": "Neha",
+    "last_name": "Kapoor"
+  },
+  "line_items": [
+    {
+      "product_id": 8000000012,
+      "variant_id": 4400000012,
+      "sku": "FIT-SW-012",
+      "title": "Fitness Smartwatch",
+      "quantity": 1,
+      "price": "7499.00"
+    }
+  ]
+}

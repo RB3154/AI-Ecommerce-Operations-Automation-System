@@ -3,6 +3,7 @@
   "token": "mock-checkout-token-0004",
   "cart_token": "mock-cart-token-0004",
   "email": "neha.kapoor@example.com",
+  "buyer_accepts_marketing": true,
   "created_at": "2026-11-29T09:00:00+05:30",
   "updated_at": "2026-11-29T09:05:00+05:30",
   "completed_at": null,

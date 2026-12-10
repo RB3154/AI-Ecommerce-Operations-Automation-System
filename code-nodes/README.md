@@ -141,6 +141,58 @@ Not in a file: **Link format ok?**, **Page valid?**, **Form ok?**, **Recorded?**
 | `live-mode.js` | Ending: live mode | Live mode? (true) | error (+ Slack alert) | 501 |
 | `db-failure.js` | Ending: DB failure | error output of Find link / Record decision | error (+ Slack alert) | 500 |
 
+## module-4a-cart-received/ (workflow: "Module 4a · Cart received")
+
+Starts from **Webhook** (`POST /webhook/shopify/checkouts-create`), Shopify's `checkouts/create` event, checked by **SUB · Shopify Webhook Guard** (signature + duplicate webhook). It saves the left cart in `abandoned_carts` as `pending`. **No email is sent here**; Module 4b does that later. Tests are in `tests/module-4/` (`node --test --test-concurrency=1 tests/module-4/*.test.js`). The migration for an existing database is `database/migrations/2026-12-10-module-4.sql`.
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-validate-checkout.js` | Validate checkout | Code | Checks the checkout (id, email, line items, prices, currency, time) and builds one clean `checkout` object. Totals are added in paise (code, never the AI). Keeps `buyer_accepts_marketing`. The first name is kept only if it looks like a name (security fix M1); a checkout id or total too big for the database is invalid (L2) |
+| `02-save-cart.sql` | Save cart | Postgres | Saves the cart once (`ON CONFLICT (checkout_id) DO NOTHING`); reports `new` or `duplicate` and whether the email belongs to a known customer |
+
+Not in a file: **Route by verdict** (Switch on the guard's answer), **Checkout valid?**, **Already paid?** (a checkout that already has `completed_at`), **Saved as new?** (If); **Reply** (Respond to Webhook); **Finish run**.
+
+`endings/`:
+
+| File | n8n node | Runs after | outcome | Reply |
+|---|---|---|---|---|
+| `saved.js` | Ending: saved | Saved as new? (true) | success | 200 `saved` |
+| `duplicate-webhook.js` | Ending: duplicate webhook | Route by verdict (guard says duplicate) | skipped | 200 `duplicate` |
+| `duplicate-checkout.js` | Ending: duplicate checkout | Saved as new? (false) | skipped | 200 `duplicate` |
+| `already-completed.js` | Ending: already completed | Already paid? (true) | skipped | 200 `already_completed` |
+| `invalid-checkout.js` | Ending: invalid checkout | Checkout valid? (false) | rejected | 400 `invalid` |
+| `rejected.js` | Ending: rejected | Route by verdict (bad signature) | rejected | 401 |
+| `db-failure.js` | Ending: DB failure | error output of Save cart | error (+ Slack alert) | 500 |
+
+## module-4b-recovery-check/ (workflow: "Module 4b · Recovery check")
+
+Starts from **Every 6 hours** (Schedule, Asia/Kolkata) or **Run now** (manual). First it closes finished carts, then it sends each due cart its reminder: reminder 1 a day after the cart was left, reminder 2 a day after reminder 1, at most 2. Only carts whose customer agreed to marketing get emails. Emails go to Mailpit in mock mode.
+
+Who decides what:
+- **Code and SQL** decide who gets a reminder and when, which reminder it is, the items, prices, total and link (all from the stored cart).
+- **The AI** writes only a one- or two-sentence friendly opening. Code checks it (no digits, prices, links, emails, %, pushy words); if it fails, a fixed template is used.
+- A failed email is tried **3 times, 5 s apart**. It still counts as that reminder; the cart is never marked failed and gets its next reminder at the normal time.
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-close-finished-carts.sql` | Close finished carts | Postgres | `recovered` (a matching or later order), then `exhausted` (older than 3 days; after 2 reminders a cart is simply no longer due), then `cancelled` (no consent / no email); returns the 4 counts |
+| `02-find-due-carts.sql` | Find due carts | Postgres | The due carts, oldest first, at most `max_carts_per_run` (50); for reminder 2 also the opening used in reminder 1, so it isn't repeated |
+| `03-claim-reminder.sql` | Claim reminder | Postgres | Claims this reminder once (`abandoned_cart_messages`, unique cart + reminder number), so a cart is never emailed twice for the same reminder |
+| `04-opening-prompts.md` | Write opening | Basic LLM Chain | Prompt, system message and JSON schema `{opening}`. The AI sees only the first name, the product names and the reminder number |
+| `05-check-opening.js` | Check opening | Code | The safety rules for the AI's opening; otherwise the template for that reminder. Records `writer` (ai / template) and the AI result (ok / rejected / failed / off) |
+| `06-build-email.js` | Build email | Code | Subject and plain-text email: opening, items with ₹ prices, total and the checkout link, all from the cart |
+| `07-record-result.sql` | Record result | Postgres | Marks the message `sent` / `failed`, counts the reminder, sets the next one (24 h later, or none after 2) |
+| `08-cart-result.js` | Cart result | Code | A short summary per cart for the final ending (no names or email text) |
+
+Not in a file: **Any due?**, **Claimed?**, **AI turned on?** (If); **Loop over carts** (Loop Over Items, one cart at a time); **Groq Chat Model** and **Opening** (output parser) sub-nodes; **Join cart + AI** (Merge); **Send email** (Mailpit SMTP, 3 tries 5 s apart, continue on error); **Finish run**.
+
+`endings/`:
+
+| File | n8n node | Runs after | outcome |
+|---|---|---|---|
+| `run-done.js` | Ending: run done | Loop over carts (done) or Any due? (false) | success; partial if an email failed or the AI opening was replaced; error if a claim or record step failed (+ Slack alert). Email addresses in errors are masked (security fix L1) |
+| `db-failure.js` | Ending: DB failure | error output of Close finished carts / Find due carts | error (+ Slack alert) |
+
 ## module-5-product-recommendations/ (workflow: "Module 5 · Product Recommendations")
 
 Starts from **Recommendation request received** (Webhook `POST /webhook/product-recommendations`, header `X-Recommend-Secret`). It answers with up to 3 real products for what the customer asked. Tests are in `tests/module-5/` (`node --test tests/module-5/*.test.js`); `tests/module-5/send_recommend.py` sends a test request. The migration for an existing database is `database/migrations/2026-12-09-module-5.sql`.

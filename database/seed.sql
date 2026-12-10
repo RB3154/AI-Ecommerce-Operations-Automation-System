@@ -34,9 +34,9 @@ INSERT INTO settings (key, value, description) VALUES
    'Low-stock threshold for products that have no threshold of their own'),
   ('return_window_days', '30',
    'Returns are accepted up to this many days after the order date'),
-  ('abandoned_cart', '{"first_contact_after_hours": 1, "follow_up_after_hours": 24,
-                       "max_attempts": 2, "expire_after_days": 7}',
-   'Abandoned-cart recovery timing. Max 2 emails per checkout (no spamming).'),
+  ('abandoned_cart', '{"first_contact_after_hours": 24, "follow_up_after_hours": 24,
+                       "max_attempts": 2, "expire_after_days": 3, "max_carts_per_run": 50}',
+   'Abandoned-cart recovery timing (Module 4). Max 2 emails per checkout, give up after 3 days.'),
   ('refund_policy', '{"auto_refund": false, "requires_human_approval": true}',
    'Refunds are never issued automatically'),
   ('order_rules', '{"high_value_threshold": 10000}',
@@ -98,7 +98,7 @@ LEFT JOIN customers c ON c.shopify_customer_id = o.customer_id;
 -- --------------------------------------------------------- abandoned carts
 INSERT INTO abandoned_carts (checkout_id, customer_id, cart_value, currency, cart_items, recovery_url,
                              recovery_status, recovery_attempts, last_contacted_at, next_follow_up_at,
-                             checkout_data, is_simulated, created_at, updated_at)
+                             checkout_data, is_simulated, created_at, updated_at, accepts_marketing)
 SELECT a.checkout_id,
        c.id,
        (SELECT SUM((li ->> 'quantity')::int * (li ->> 'price')::numeric)
@@ -119,7 +119,8 @@ SELECT a.checkout_id,
                           'scenario', a.scenario),
        true,
        now() - make_interval(hours => a.hours_ago),
-       now() - make_interval(hours => a.hours_ago)
+       now() - make_interval(hours => a.hours_ago),
+       true   -- the demo shoppers ticked "email me"
 FROM jsonb_to_recordset((SELECT data FROM seed_input WHERE name = 'abandoned-checkouts'))
      AS a(checkout_id BIGINT, token TEXT, customer_id BIGINT, hours_ago INT, recovery_status TEXT,
           recovery_attempts INT, last_contacted_hours_ago INT, line_items JSONB, scenario TEXT)

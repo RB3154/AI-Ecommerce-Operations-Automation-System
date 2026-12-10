@@ -206,9 +206,25 @@ CREATE TABLE abandoned_carts (
   checkout_data       JSONB NOT NULL DEFAULT '{}'::jsonb,
   is_simulated        BOOLEAN NOT NULL DEFAULT false,
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),  -- when the checkout was abandoned
-  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  accepts_marketing   BOOLEAN NOT NULL DEFAULT false       -- Shopify buyer_accepts_marketing; false = never emailed
 );
 CREATE INDEX abandoned_carts_status_idx ON abandoned_carts (recovery_status, next_follow_up_at);
+
+-- One row per reminder email (Module 4b). UNIQUE (cart_id, attempt_number) = a reminder is never sent twice.
+CREATE TABLE abandoned_cart_messages (
+  id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  cart_id         BIGINT NOT NULL REFERENCES abandoned_carts (id),
+  attempt_number  SMALLINT NOT NULL CHECK (attempt_number BETWEEN 1 AND 2),
+  status          TEXT NOT NULL DEFAULT 'sending' CHECK (status IN ('sending', 'sent', 'failed')),
+  writer          TEXT CHECK (writer IN ('ai', 'template')),
+  subject         TEXT,
+  body            TEXT,
+  error_message   TEXT,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  sent_at         TIMESTAMPTZ,
+  UNIQUE (cart_id, attempt_number)
+);
 
 -- -----------------------------------------------------------------------------
 -- 7. inventory_logs

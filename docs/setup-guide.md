@@ -98,6 +98,8 @@ docker compose exec n8n n8n publish:workflow --id=m2bSupportFlow01   # Module 2b
 docker compose exec n8n n8n publish:workflow --id=m5RecommendFlw01   # Module 5 · Product Recommendations
 docker compose exec n8n n8n publish:workflow --id=m3aReturnsFlow01   # Module 3a · Return requests
 docker compose exec n8n n8n publish:workflow --id=m3bRefundDecide1   # Module 3b · Refund decision (the Approve/Reject page)
+docker compose exec n8n n8n publish:workflow --id=m4aCartReceived1   # Module 4a · Cart received
+docker compose exec n8n n8n publish:workflow --id=m4bCartRecover01   # Module 4b · Recovery check (starts the 6-hourly reminders; optional)
 docker compose exec n8n n8n publish:workflow --id=m7BizReportFlow1   # Module 7 · Business Report (starts the 09:15 / Monday 09:30 schedules)
 docker compose restart n8n
 ```
@@ -148,6 +150,40 @@ python tests/module-3/send_return.py send --order T3001 --sku FTW-RS-005 --reaso
 ```
 
 The reply comes straight back (`eligible_for_review`, `ineligible` or `needs_human_review`). Priya gets an email in Mailpit, and Slack gets the request with **✅ Approve** and **❌ Reject** links (one-time, valid for 7 days). Click one: a page opens in the browser with the customer's words, the amount and a "Simulated" banner. Type your name (and a reason when rejecting) and confirm. An approved refund is simulated (`SIM-…`), checked, saved, emailed and posted to Slack. A second click says "This link is no longer valid." The links point at `http://localhost:5679` (setting `returns.decision_base_url`), so they work only on this computer.
+
+### Send a test abandoned cart and run the reminders (Module 4)
+On a database created before 10 Dec 2026, first run the migration once (Git Bash: put `MSYS_NO_PATHCONV=1 ` in front):
+
+```bash
+docker compose exec -T postgres psql -U db_admin -d ecommerce -v ON_ERROR_STOP=1 -f /database/migrations/2026-12-10-module-4.sql
+```
+
+**4a, a cart is left.** Send a signed Shopify `checkouts/create` webhook:
+
+```bash
+python tests/send_webhook.py checkouts/create tests/module-4/payloads/e2e-cart.json
+```
+
+The reply is `200 {"status":"saved","simulated":true}`; sending it again says `duplicate`. The cart appears in `abandoned_carts` as `pending`. **No email is sent** at this point. Other test payloads in the same folder: `e2e-completed.json` (already paid → `already_completed`), `e2e-invalid.json` (→ 400). After a test, a payload can only be saved again once its row is deleted.
+
+**4b, the reminders.** Optional test carts (checkout ids `33000091xx`, marked simulated) that are already due or should be closed. Bash / Git Bash:
+
+```bash
+docker compose exec -T postgres psql -U db_admin -d ecommerce -v ON_ERROR_STOP=1 < tests/module-4/e2e-carts.sql
+```
+
+Windows PowerShell:
+
+```powershell
+Get-Content -Raw tests/module-4/e2e-carts.sql | docker compose exec -T postgres psql -U db_admin -d ecommerce -v ON_ERROR_STOP=1
+```
+
+Then open **Module 4b · Recovery check** in n8n and click **Execute workflow** on **Run now** (or wait for the 6-hour schedule if 4b is published). Check:
+- **Mailpit** (http://localhost:8025): one email per due cart, "You left something in your cart" (reminder 1) or "Your cart is still waiting" (reminder 2), with the items, ₹ prices, total and link from the cart.
+- **DBeaver** → `abandoned_carts` (Data tab): `recovery_status` (`contacted`, `recovered`, `exhausted`, `cancelled`), `recovery_attempts`, `next_recovery_at`; → `abandoned_cart_messages`: one row per reminder (`sent` / `failed`, `writer` ai / template).
+- **automation_logs**: one `cart-recovery` row per run (`success`, `partial` or `failed`).
+
+A second run right away sends nothing (each reminder is claimed once). The timings live in the `abandoned_cart` row of `settings` (24 h, 24 h, 2 reminders, 3 days, 50 carts per run).
 
 ### Send a test recommendation request (Module 5)
 On a database created before 9 Dec 2026, first run the migration once:

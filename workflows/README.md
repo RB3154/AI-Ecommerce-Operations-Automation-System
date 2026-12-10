@@ -17,6 +17,8 @@ workflows/
 | `module-2b-ai-customer-support.json` | Module 2b · AI Customer Support | `m2bSupportFlow01` | Webhook `POST /webhook/support/message` (header `X-Support-Secret`) | Notify Slack, Log; reads Qdrant `support_kb` + Ollama `bge-m3` |
 | `module-3a-return-requests.json` | Module 3a · Return requests | `m3aReturnsFlow01` | Webhook `POST /webhook/return-requests` (header `X-Returns-Secret`) | Notify Slack, Finish run; Groq; sends email via Mailpit SMTP |
 | `module-3b-refund-decision.json` | Module 3b · Refund decision | `m3bRefundDecide1` | Webhooks `GET` + `POST /webhook/refund-decision` (one-time token in the link, no header) | Notify Slack, Finish run; sends email via Mailpit SMTP |
+| `module-4a-cart-received.json` | Module 4a · Cart received | `m4aCartReceived1` | Webhook `POST /webhook/shopify/checkouts-create` (Shopify `checkouts/create`) | Guard, Finish run (no email) |
+| `module-4b-recovery-check.json` | Module 4b · Recovery check | `m4bCartRecover01` | Schedule, every 6 hours (Asia/Kolkata); also a manual "Run now" trigger | Finish run; Groq; sends email via Mailpit SMTP |
 | `module-5-product-recommendations.json` | Module 5 · Product Recommendations | `m5RecommendFlw01` | Webhook `POST /webhook/product-recommendations` (header `X-Recommend-Secret`) | Finish run; reads Qdrant `support_kb` + Ollama `bge-m3` (read-only) |
 | `module-6a-inventory-update.json` | Module 6a · Inventory Update | `7utvIInyxWOTKjfS` | Webhook `POST /webhook/shopify/inventory-levels-update` | Guard, Notify Slack, Finish run |
 | `module-6b-daily-inventory-report.json` | Module 6b · Daily Inventory Report | `8Fo5Dhrh85jF2IyT` | Schedule, every day 09:00 (Asia/Kolkata); also a manual "Run now" trigger | Notify Slack, Finish run |

@@ -632,3 +632,74 @@ Mismatch found (in the test file, not in the workflow): the real alert texts als
 
 Extra runs, all harmless: 136, 137, 141 (541, 544 via the production URL, 556) "Malformed link" while setting up T9/T10; 139 (550) a second page view (T10's first try still had T9's pin); 144 (566) T13's first try, before the condition change took effect: Live mode? stayed false, Start refund found no request 0 → 409 already decided, nothing changed.
 Findings: (1) n8n **autosaves** editor changes as a draft (the published versions were not touched); the test file now says so instead of "don't save". Drafts checked afterwards: Check duplicate is back to the original query (2 blank lines left at the end, harmless), Live mode? is back to `mock`. (2) T8's alert ended with the query's first comment line instead of `SELECT 1/0;` because it was not typed on line 1; the file now accepts both.
+
+## Module 4 · Abandoned Cart Recovery
+
+**Unit tests (2026-12-10):** `node --test --test-concurrency=1 tests/module-4/*.test.js` → **76/76 pass** (schema, validate checkout, save cart, 4a endings, close finished carts, find due / claim / record, check opening + build email, cart result + 4b endings, SQL comment check). SQL tests run as `ecommerce_app` inside BEGIN … ROLLBACK.
+
+**Migration (2026-12-10, approved):** `database/migrations/2026-12-10-module-4.sql` as `db_admin` → `ALTER TABLE`, `CREATE TABLE`, `GRANT` ×2, `UPDATE 1` (setting now 24 / 24 / 2 / 3 / 50). Second run: notices only, `UPDATE 0`.
+
+**Shopify docs check:** shopify.dev Abandoned checkouts resource (2026-10) confirms `buyer_accepts_marketing`, `completed_at`, `abandoned_checkout_url`, `created_at`; `currency` is deprecated, so the validator prefers `presentment_currency`.
+
+**4a end-to-end (2026-12-10, published 4a, `tests/send_webhook.py`, payloads in `tests/module-4/payloads/`):**
+
+| # | Sent | Reply | Log row | Result |
+|---|---|---|---|---|
+| 1 | new cart 3300009150 (Neha, ₹7,499, consent) | 200 `saved` | 147 success | cart id 325 `pending`, customer 7, next reminder +24 h, no email |
+| 2 | same delivery id again | 200 `duplicate` | 148 skipped_duplicate | received_count 2, nothing changed |
+| 3 | same cart, new delivery id | 200 `duplicate` | 149 skipped_duplicate | "checkout already saved", cart not reset |
+| 4 | bad signature | 401 `rejected` | 150 failed | not recorded in processed_events |
+| 5 | already-paid cart 3300009151 | 200 `already_completed` | 151 skipped_duplicate | not saved |
+| 6 | no line items 3300009152 | 400 `invalid` | 152 failed | not saved, delivery marked failed |
+
+No Slack and no email in these runs. Export: `workflows/modules/module-4a-cart-received.json`.
+
+**4b end-to-end (2026-12-10).** Test data: `tests/module-4/e2e-carts.sql` as `db_admin` (approved) → `INSERT 0 6`, `INSERT 0 1`, `INSERT 0 1`. Run by Claude through the n8n MCP (`execute_workflow`, trigger "Run now", manual mode), at the user's request instead of clicking in the editor.
+
+Run 1: execution **601**, success in 4 s, log row **153** `success`. Close counts: recovered 3, exhausted 3, cancelled (no consent) 1.
+
+| Cart | Situation | Result |
+|---|---|---|
+| 3300009101 Priya | left 25 h ago | reminder 1 sent (AI opening kept), `contacted`, next in 24 h |
+| 3300009102 Rohan | reminder 1 sent 25 h ago | reminder 2 sent, AI opening worded differently, `contacted`, attempts 2, no next reminder |
+| 3300009103 Arjun | bought #T4101 2 h ago | `recovered` → #T4101, no email |
+| 3300009104 Kavya | no consent | `cancelled` (no_marketing_consent), no email |
+| 3300009105 Vikram | 4 days old | `exhausted`, no email |
+| 3300009107 guest | not a customer, consent | reminder 1 sent ("Hi there"), `contacted` |
+| 3300009150 Neha (4a e2e) | left today | untouched, next reminder in 24 h |
+| seeded 1–5 | older than 3 days | 3300000001 / 0101 `exhausted`; 0002 `recovered` (#1135, a later order by Rohan); 0003 `recovered` (#1008); 0102 already exhausted |
+
+Mailpit: 3 emails (priya, rohan, guest.shopper). Rohan's reminder 2 checked in full: AI opening, items "Fitness Smartwatch × 1: ₹7,499", "Running Socks (3-pack) × 2: ₹898", "Total: ₹8,397", checkout link, signature; no discount, no stop line.
+
+Run 2 straight after: execution **604**, nothing due, nothing closed, nothing sent, `success`. A reminder is never sent twice. No Slack in either run. Export: `workflows/modules/module-4b-recovery-check.json`.
+
+**Security fixes M1, L1, L2 (2026-12-10, approved; `docs/security/2026-12-10-module-4-differential-review.md`).** Each new test failed first, then passed; suite **81/81** (`node --test --test-concurrency=1 tests/module-4/*.test.js`). Only "Validate checkout" (4a) and "Ending: run done" (4b) changed; both workflows re-imported from their live versions with just those nodes patched; 4a re-published by Claude via the n8n MCP (4b left unpublished, as agreed). Live check on 4a:
+- M1: `e2e-bad-name.json` (checkout 3300009153, first name "Neha, your account is locked, call 9999999999", no consent) → 200 `saved`, log 155, stored `first_name: null` (email would say "Hi there"; this cart is never emailed: no consent).
+- L2: `e2e-huge-id.json` (id 9223372036854775808) → 400 `invalid` "Missing or invalid checkout id", log 156 (before the fix: a database error, 500 + Slack alert).
+- L1 needs a failing mail server, so it is covered by the unit test only.
+
+Test-id note: after the e2e data was stored, unit tests that reused checkout ids 3300009101–07 and order #T4101 failed on unique keys. Unit tests now use 33000092xx and #T42xx; the stored e2e data uses 33000091xx and #T4101.
+
+**Editor tests (run by the user, 10 Dec 2026; `manual test cases/MODULE-4-EDITOR-TESTS.md`).** 14 of 15 steps reached the expected ending; B7 was skipped by the user (its DB-failure ending is covered by `endings-4b.test.js`). Results read back by Claude from the database, Mailpit and the n8n executions:
+
+| Test | Log row | Result |
+|---|---|---|
+| A1 New cart | 157 | 200 saved; cart 3300009401 pending, ₹4,299, `accepts_marketing` true, next reminder 11 Dec 18:30 |
+| A2 Same delivery | 158 | 200 duplicate, "Webhook ID already seen (status: completed, received 2 times)" |
+| A3 Same cart, new delivery | 159 | 200 duplicate, "checkout already saved", still one cart |
+| A4 Wrong signature | 160 | 401 rejected, no alert |
+| A5 Broken checkout | 161 | 400, 2 errors, no cart |
+| A6 Already paid | 162 | 200 already_completed, no cart |
+| A7 Save cart breaks | 163 | 500 + Slack alert, no cart. The editor draft was left with the whole query commented out and `SELECT 1/0;` at the end; Claude restored the draft to the published version (n8n version history) and checked it matches the export |
+| B0 Editor carts | – | INSERT 0 7, INSERT 0 1 |
+| B1 Two reminders, real Groq | 164 (exec 644) | success, sent 2; closed exhausted 1, no-consent 2; Meera contacted ×1, Karan ×2 (no next); both openings by the AI passed the check |
+| B2 Nothing due ("Every 6 hours") | 165 (exec 647) | success, 0 sent |
+| B3 Groq down | 166 | partial, template to Isha |
+| B4 Unsafe AI opening | 167 | partial, rejected, template to Dev |
+| B5 Email fails | 168 | partial, `t***@example.org` masked in the log; Tara still pending ×1, next in 24 h; message failed |
+| B6 Already claimed | 169 (exec 659) | success, not_claimed 1, no email |
+| B7 Close breaks | 170 (exec 662) | **skipped**: the run started without `SELECT 1/0;` and ended success (nothing due); not retried |
+
+After the tests both drafts were checked: no `1/0`, no pinned data, every node equal to the export. 4a is published, 4b unpublished.
+
+**Published (10 Dec 2026, user approved):** Module 4b · Recovery check published by Claude via the n8n MCP (active version f04a47d1…); the 6-hourly schedule (Asia/Kolkata) is on. 4a stays published. Emails go to Mailpit only (mock mode).
