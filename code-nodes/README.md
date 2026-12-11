@@ -63,6 +63,7 @@ Starts from **Support message received** (Webhook `POST /webhook/support/message
 | `09-check-reply.js` | Check reply | Code | Decides whether the AI's reply may be sent: tool used, every number known, no refund/discount promise, no links, length, approved knowledge |
 | `10-escalation.js` | Escalation | Code | The fixed holding reply for the customer and the Slack alert for the team |
 | `11-update-conversation.sql` | Update conversation (answered / escalated) | Postgres | Saves the status, intent, reply, escalation reason and context |
+| `12-langfuse-record.js` | Build Langfuse record | Code | After the reply: one Langfuse trace with the question, the chunks read, the tools used and what the customer got (emails and phones masked); the next node "Send to Langfuse" posts it |
 
 Not in a file: **search_knowledge_base** (Qdrant Vector Store as a tool, `support_kb`, top 4, with **Embeddings Ollama (bge-m3)**; its description is in `06-agent-prompts.md`), **Message valid?**, **Message is new?**, **AI turned on?**, **Assistant can answer?**, **Reply OK?** (If), **Reply** and **Respond 200 (a person will reply)** (Respond to Webhook), **Finish run** (calls SUB · Finish run), **Slack text** (Edit Fields) and the Execute Sub-workflow nodes.
 

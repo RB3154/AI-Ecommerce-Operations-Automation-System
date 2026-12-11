@@ -54,6 +54,8 @@ Postgres credential "Ecommerce DB" (`ecommerce_app`); AI steps are skipped when 
 - **Endings:** answered 200 · escalated 200 (`human_requested`, `customer_upset`, `business_decision`,
   `ai_could_not_answer`, `ai_unavailable`, …) · duplicate 200 · invalid 400 · save or context failure 500.
 - **Tables:** reads `customers`, `orders`, `products`; writes `support_conversations`, `automation_logs`; reads Qdrant.
+- **Langfuse:** after the reply, one trace `2b support answer` per message that reached the AI stage: question,
+  knowledge-base chunks read, tool results, what the customer got, ending tag. Emails and phones masked; failures ignored.
 - **Tests:** `tests/module-2/`, `tests/ai-quality/` (15 fixed questions) · CS-1 to CS-6, X-1, X-2.
 
 ## Module 3a · Return Requests

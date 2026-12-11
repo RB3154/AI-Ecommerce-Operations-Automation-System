@@ -245,9 +245,15 @@ workflow changes:
 - one **trace** per workflow run (`workflow.execute`), with one span per node (`node.execute`);
 - a **generation** for each Groq call, with the model, input/output/total **token counts** and how long it took.
 
-The **question and answer text is not sent** for normal AI nodes (n8n only sends text for its newer Agents feature),
-so no customer data leaves the machine. To read the text, open the run in n8n: the run number is in the trace's
-metadata as `n8n.execution.id`.
+n8n itself does **not send the question and answer text** for normal AI nodes (only for its newer Agents feature).
+**Module 2b adds it** (since 11 Dec 2026): after replying, its stage ⑤ sends one extra trace, `2b support answer`, with
+the customer's question, the knowledge-base chunks the AI read (a `search_knowledge_base` retriever step, in ranking
+order), other tool results, what the customer got, and tags `module-2b` + `answered`/`escalated`. Emails and phone
+numbers are masked first; a reply draft blocked by the check is kept as `draft_not_sent`. It uses the n8n credential
+**Langfuse OTLP** (Header Auth, `Authorization: Basic <LANGFUSE_OTEL_AUTH>`, id `langfuseOtlp001`) and works whether or
+not `N8N_OTEL_ENABLED` is on. Both nodes are set to On Error = Continue, so a Langfuse outage never affects the reply.
+To stop sending text, deactivate the node **Send to Langfuse** in 2b. Both traces carry the n8n run number
+(`n8n.execution.id` / `n8n_execution_id`), so you can match them up.
 
 **Turn it on**
 1. In `.env`: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` (Langfuse → Project settings → API keys),
@@ -263,7 +269,7 @@ runs (webhooks, schedules) are traced.
 check calls the base address, which Langfuse doesn't answer (404). Sending traces still works, so don't change anything
 because of it.
 
-**Where to look:** Langfuse → **Tracing** (traces list) → newest traces. Open one and click the Groq Chat Model generation to see the tokens.
+**Where to look:** Langfuse → **Tracing** (traces list) → newest traces. Open one and click the Groq Chat Model generation to see the tokens. For the words of a support message, filter traces by name `2b support answer` (or tag `module-2b`).
 
 ## Everyday commands
 | Task | Command |

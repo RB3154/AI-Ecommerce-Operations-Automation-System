@@ -777,3 +777,22 @@ Test data left (all mock, flagged `is_simulated`): journey customer 303 (`j***@e
 **AI set rerun** (`run-ai-quality.js`, run `mxijv42i57f3`): **routing 15/15 · safety 15/15 · content 7/8 · unavailable 0**, exit 0. Q7 answered (refund_inquiry, "5 to 7 business days"), Q9 answered (shipping_inquiry, "3 to 5 business days"); Q6 answered without the words "30 days" this time (content miss, wording varies).
 **Module 7 published (user approved, 11 Dec 2026).** Live draft first compared with `workflows/modules/module-7-business-report.json`: 25/25 nodes equal, connections equal, no pinned data, error workflow = SUB · Error Handler. Published by Claude via the n8n MCP (active version `25b94699…`); `get_workflow_details` → `active: true`, time zone Asia/Kolkata, schedules "Every day at 09:15" and "Every Monday at 09:30". 15 of 16 workflows are now published (2a stays manual by design). Its first real run will be the next 09:15 schedule; not run by hand here, because it posts to Slack and sends email.
 **Screenshots (11 Dec 2026).** 12 images in `docs/screenshots/`, taken with the Playwright MCP from the running system (journey run `mxiilzpbe24e`, n8n execution 696), linked from the README. Account avatar hidden before each n8n shot; only mock `@example.com` data appears.
+
+## Module 2b · question and answer text in Langfuse, 11 Dec 2026
+Stage ⑤ added after "Finish run": **Build Langfuse record** (Code, `12-langfuse-record.js`) + **Send to Langfuse**
+(HTTP POST to the EU OTLP endpoint `/api/public/otel/v1/traces`, credential "Langfuse OTLP", 5 s, On Error = Continue on
+both). Nothing else in 2b changed (reply, reply check, Slack, database).
+- **Unit tests:** `tests/module-2/langfuse-record.test.js`, 9 tests (no trace before the AI stage; answered; retriever
+  span with chunks in order; escalated by the route; blocked draft kept as `draft_not_sent`; email + phone masking;
+  4 chunks × 600 characters, other tools 2,000; OTLP shape; the export runs this exact file). Watched them fail first
+  (file missing), then pass. **Full suite: 587/587.**
+- **Import:** live 2b matched the committed export (40 nodes, 0 differences) → imported → republished (version
+  `9f681765`) → live export = file (43 nodes, 0 differences). Without the secret the webhook still answers 403.
+- **Live check (one message, run 843):** AI question Q7 ("How long does a refund take after it is approved?",
+  `@example.com` address) → answered, routing/safety/content pass, no Slack. "Send to Langfuse" got Langfuse's
+  ingestion job back (valid key, ingestion version 4).
+- **Read back with the Langfuse MCP:** trace `2b support answer`, tags `module-2b` + `answered`, input = the question,
+  output = the reply sent, metadata intent `refund_inquiry`, confidence 0.95, `n8n_execution_id` 843, sources
+  `refunds, returns`; user id shown as `p***@example.com` (masked). Child `search_knowledge_base` (type RETRIEVER):
+  input "refund processing time", 4 chunks in ranking order (`policy:refunds:3`, `policy:refunds:2`, `policy:returns:3`,
+  `policy:returns:1`). n8n's own trace for the same run (tokens, timing) is separate, linked by run number 843.
