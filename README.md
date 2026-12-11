@@ -77,6 +77,7 @@ refund). Click any image for full size.
 | **Module 3a · Returns:** code applies the rules, AI only sorts the reason, one-time approval link<br>[![Module 3a](docs/screenshots/07-canvas-module-3a-returns.png)](docs/screenshots/07-canvas-module-3a-returns.png) | **SUB · Error Handler:** crash path plus the 20-minute sweep<br>[![Error handler](docs/screenshots/08-canvas-error-handler.png)](docs/screenshots/08-canvas-error-handler.png) |
 | **Mailpit:** the journey's three emails<br>[![Mailpit](docs/screenshots/09-mailpit-journey-emails.png)](docs/screenshots/09-mailpit-journey-emails.png) | **Order confirmation:** marked as a simulated order<br>[![Order email](docs/screenshots/10-order-confirmation-email.png)](docs/screenshots/10-order-confirmation-email.png) |
 | **Refund approved by a person:** simulated refund reference<br>[![Refund email](docs/screenshots/11-refund-approved-email.png)](docs/screenshots/11-refund-approved-email.png) | **Used or fake approval link:** refused (HTTP 410)<br>[![Link not valid](docs/screenshots/12-refund-link-no-longer-valid.png)](docs/screenshots/12-refund-link-no-longer-valid.png) |
+| **Langfuse: a support answer, word for word:** question in, reply out, tagged `answered`, email masked<br>[![Langfuse trace](docs/screenshots/13-langfuse-2b-trace.png)](docs/screenshots/13-langfuse-2b-trace.png) | **Langfuse: what the AI read:** the 4 knowledge-base chunks behind that answer, in ranking order<br>[![Langfuse chunks](docs/screenshots/14-langfuse-2b-chunks.png)](docs/screenshots/14-langfuse-2b-chunks.png) |
 
 ## Tests
 
