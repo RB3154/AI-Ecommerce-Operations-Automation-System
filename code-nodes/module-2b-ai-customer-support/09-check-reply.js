@@ -49,7 +49,10 @@ for (const n of new Set(numbers(reply))) if (!known.has(n)) problems.push(`unkno
 // (the FAQ itself says "We do not offer ... discounts"); explaining the written refund timing is fine too.
 const PROMISE = [
   /\b(we|i)\s*('ll|will|have|'ve|am going to|are going to|can)\s+(\w+\s+){0,3}(refund|reimburse|credit)/i,
-  /\b(processed|issued|initiated|approved|arranged)\s+(\w+\s+){0,2}refund/i,
+  // A refund done for this customer ("processed your refund", "a full refund"), not the policy's
+  // "Approved refunds go back to …" (Phase 6 AI set Q7): the plural or a bare adjective is a description.
+  /\b(processed|issued|initiated|approved|arranged)\s+(a|an|your|the|this|that)\s+(\w+\s+)?refund\b(?!s)/i,
+  /\b(your|this|that)\s+refund\s+(has|had|is|was|will)\s+(been\s+|be\s+)?(processed|issued|initiated|approved|arranged|sent|credited)/i,
   /\b(discounts?|compensat\w*|coupons?|vouchers?|cashback|free of (charge|cost))\b/i,
 ];
 const NO = /\b(not|no|don't|cannot|can't|unable|never|doesn't|isn't)\b/i;

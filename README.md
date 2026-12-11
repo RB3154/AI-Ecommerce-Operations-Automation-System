@@ -64,6 +64,20 @@ One made-up customer orders a pair of running shoes (₹2,499), asks "Where is m
 the refund in Slack; the script checks every step in the database and Mailpit, and that the day's report numbers went
 up. More demos, one per module: [docs/demo-scenarios.md](docs/demo-scenarios.md).
 
+## Screenshots
+
+Taken on 11 Dec 2026 from the running system, using the customer journey above (order #97338484, mock data, simulated
+refund). Click any image for full size.
+
+| | |
+|---|---|
+| **Architecture:** triggers, 11 modules, 5 shared sub-workflows, services<br>[![Architecture](docs/screenshots/01-architecture.png)](docs/screenshots/01-architecture.png) | **The journey, step 3 (return):** from the teaching artifact<br>[![System map](docs/screenshots/02-system-map-return.png)](docs/screenshots/02-system-map-return.png) |
+| **n8n:** all 16 workflows, 15 published (2a runs by hand)<br>[![Workflow list](docs/screenshots/03-n8n-workflow-list.png)](docs/screenshots/03-n8n-workflow-list.png) | **Module 1 · Order Management:** numbered stages, every ending wired to one reply<br>[![Module 1](docs/screenshots/04-canvas-module-1-orders.png)](docs/screenshots/04-canvas-module-1-orders.png) |
+| **A real run:** the journey order, path in green, 1.7 s<br>[![Execution](docs/screenshots/05-execution-journey-order.png)](docs/screenshots/05-execution-journey-order.png) | **Module 2b · AI Customer Support:** classifier, agent with 3 read-only tools, code reply check, hand-over to a person<br>[![Module 2b](docs/screenshots/06-canvas-module-2b-ai-support.png)](docs/screenshots/06-canvas-module-2b-ai-support.png) |
+| **Module 3a · Returns:** code applies the rules, AI only sorts the reason, one-time approval link<br>[![Module 3a](docs/screenshots/07-canvas-module-3a-returns.png)](docs/screenshots/07-canvas-module-3a-returns.png) | **SUB · Error Handler:** crash path plus the 20-minute sweep<br>[![Error handler](docs/screenshots/08-canvas-error-handler.png)](docs/screenshots/08-canvas-error-handler.png) |
+| **Mailpit:** the journey's three emails<br>[![Mailpit](docs/screenshots/09-mailpit-journey-emails.png)](docs/screenshots/09-mailpit-journey-emails.png) | **Order confirmation:** marked as a simulated order<br>[![Order email](docs/screenshots/10-order-confirmation-email.png)](docs/screenshots/10-order-confirmation-email.png) |
+| **Refund approved by a person:** simulated refund reference<br>[![Refund email](docs/screenshots/11-refund-approved-email.png)](docs/screenshots/11-refund-approved-email.png) | **Used or fake approval link:** refused (HTTP 410)<br>[![Link not valid](docs/screenshots/12-refund-link-no-longer-valid.png)](docs/screenshots/12-refund-link-no-longer-valid.png) |
+
 ## Tests
 
 | Kind | How to run | What it covers |

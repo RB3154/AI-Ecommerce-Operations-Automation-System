@@ -177,3 +177,32 @@ test('check: a Hinglish reply in English letters passes, and a Hindi-script mess
     'रिटर्न पॉलिसी क्या है?', 'return_inquiry');
   assert.deepEqual(hindi.problems, []);
 });
+
+// Phase 6 AI set Q7 (11 Dec 2026): the real draft was blocked because "Approved refunds" matched the promise rule.
+const REFUND_KB = JSON.stringify([{ type: 'text', text: JSON.stringify({ pageContent:
+  'Approved refunds go back to the original payment method. Card, UPI and net banking refunds usually reach the customer within 5 to 7 business days after approval.',
+  metadata: { source_type: 'policy', slug: 'refunds', title: 'Refunds', chunk_id: 'refunds#1' } }) }]);
+const refundKb = { action: { tool: 'search_knowledge_base', toolInput: { input: 'refund time' } }, observation: REFUND_KB };
+
+test('check (Q7 fix): describing how approved refunds work is not a promise', async () => {
+  for (const reply of [
+    'Approved refunds are processed back to the original payment method. Card, UPI and net banking refunds usually reach the customer within 5 to 7 business days after approval.',
+    'Once a return is approved, refunds are issued to the original payment method within 5 to 7 business days.',
+    'After approval, the refund is credited to the original payment method within 5 to 7 business days.',
+  ]) {
+    const out = await run({ output: reply, intermediateSteps: [refundKb] }, 'How long does a refund take after it is approved?', 'refund_inquiry');
+    assert.deepEqual(out.problems, [], reply);
+  }
+});
+
+test('check (Q7 fix): a refund done for THIS customer is still a promise, active or passive', async () => {
+  for (const reply of [
+    'We have approved your refund and it will reach you in 5 to 7 business days.',
+    'Your refund has been processed and will reach you within 5 to 7 business days.',
+    'This refund was issued to your card today, it takes 5 to 7 business days.',
+    'I have arranged a full refund for you, it takes 5 to 7 business days.',
+  ]) {
+    const out = await run({ output: reply, intermediateSteps: [refundKb] }, 'Where is my refund?', 'refund_inquiry');
+    assert.ok(out.problems.includes('refund or discount promise'), reply);
+  }
+});
