@@ -73,6 +73,6 @@ test('close: returns the four counts', () => {
     + testCartSetup({ checkoutId: 3300009202, email: 'rohan.gupta@example.com', hoursAgo: 96 })
     + testCartSetup({ checkoutId: 3300009203, email: 'kavya.reddy@example.com', consent: false })
     + testCartSetup({ checkoutId: 3300009204, email: null, guest: true });
-  const rows = queryFile(FILE, { setup: 'UPDATE abandoned_carts SET recovery_status = \'exhausted\' WHERE checkout_id < 3300009200;\n' + setup });
+  const rows = queryFile(FILE, { setup: 'UPDATE abandoned_carts SET recovery_status = \'exhausted\' WHERE checkout_id NOT BETWEEN 3300009200 AND 3300009299;\n' + setup });
   assert.deepEqual(rows[0], { recovered: 1, exhausted: 1, cancelled_no_consent: 1, cancelled_no_email: 1 });
 });

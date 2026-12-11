@@ -703,3 +703,26 @@ Test-id note: after the e2e data was stored, unit tests that reused checkout ids
 After the tests both drafts were checked: no `1/0`, no pinned data, every node equal to the export. 4a is published, 4b unpublished.
 
 **Published (10 Dec 2026, user approved):** Module 4b · Recovery check published by Claude via the n8n MCP (active version f04a47d1…); the 6-hourly schedule (Asia/Kolkata) is on. 4a stays published. Emails go to Mailpit only (mock mode).
+
+## Phase 5 · Central error workflow (SUB · Error Handler), 10 Dec 2026
+
+**Unit tests:** `node --test --test-concurrency=1 tests/sub-workflows/*.test.js` → 44/44 (error-handler 15, error-handler-sql 6, guard-run-number 7, error-handler-schema 2, finish-run 14). Every new test was seen failing first. All module suites still pass (1: 9, 2: 110, 3: 111, 4: 81, 5: 117, 6a: 8, 6b: 3, 7: 55).
+
+**Migration** `database/migrations/2026-12-10-phase-5-error-handler.sql` run (ALTER TABLE, CREATE INDEX). **Imported** SUB · Error Handler (`subErrorHandler1`, published), the Guard (published) and the 11 modules (all with Settings → Error workflow = SUB · Error Handler; the 9 that were published re-published, 2a and 7 left unpublished). Live check: code and queries equal the code-nodes files, no pins.
+
+**End-to-end (real runs, approved by the user):**
+
+| Test | Run | Result |
+|---|---|---|
+| Sweep, nothing stuck | exec 665 | released 0 → "nothing released" branch, no log row, no Slack ✅ |
+| Sweep, a test ticket stuck 25 min (`e2e-p5-sweep`) | exec 666 | ticket → failed "released by sweep: stuck in processing over 20 minutes"; log row 183 (`error-handler`, `processed_events/sweep`, failed); Slack sent ✅ |
+| Crash, first try (throwaway `TEST · Crash on purpose`) | exec 669 → handler 670 | the test workflow had no Respond to Webhook node, so n8n failed at "Webhook" before the Guard; the handler still logged it (row 184) and alerted. Test-workflow defect, fixed by adding a reply node |
+| Crash after the Guard (`e2e-p5-crash-2`) | exec 672 → handler 674 | HTTP 500 to the sender; log row 185 `workflow/crashed`, node "Crash here"; ticket processing → failed "run 672 crashed at Crash here"; Slack "…The Shopify delivery was released, so Shopify's retry will be processed." ✅ |
+| Same delivery sent again | exec 676 → handler 678 | Guard said process (retry of a failed delivery, received_count 2), ticket now labelled 676; crashed again, log row 186 ✅ — a re-sent delivery is no longer lost |
+| Normal path still works (4a test cart 3300009498, `e2e-p5-cart-1`) | exec 680 | 200 saved; ticket completed with execution_reference 680 = 4a's own run (log row 187) ✅ |
+
+The throwaway workflow is unpublished. Test data left: tickets `e2e-p5-sweep`, `e2e-p5-crash-1` (never claimed), `e2e-p5-crash-2`, `e2e-p5-cart-1`; cart 3300009498 (consent + email, so 4b will remind it in Mailpit like the other test carts).
+
+**Security fixes L1 + L2 (approved):** the sweep releases only `source = 'shopify'` tickets; Slack alert text escapes `& < >`. 3 new tests seen failing first; `tests/sub-workflows/*.test.js` 47/47. SUB · Error Handler re-published. The throwaway `TEST · Crash on purpose` workflow is archived in n8n.
+
+**Final review fixes (fresh reviewer, 2026-12-10, approved):** (1) a copy of a delivery whose ticket is still `processing` used to get 200, so after a hard crash Shopify stopped retrying and the sweep's release came too late; now the Guard answers **503 `busy`** (finished copies still 200) and such copies don't move `last_received_at`. (2) The crash alert no longer promises a retry: "The Shopify ticket was released, so a retry or re-send of this delivery will be processed. If the run had already saved the data, check that its follow-up steps (email, Slack) ran."; the sweep alert says "next retry". 11 new tests seen failing first (`tests/sub-workflows/guard-busy.test.js` 6, 3 ending tests, 2 alert texts updated). Two Module 4 SQL tests (`close`, `find-due`) also failed because the e2e cart 3300009498 (checkout date 29 Nov) leaked in: their isolation now hides every cart outside 33000092xx. Full suite `node --test tests/sub-workflows/*.test.js tests/module-*/*.test.js` **550/550**. Guard, SUB · Error Handler, Modules 1, 4a, 6a re-imported and re-published via the n8n MCP; live Guard checked (503 branch present). Not yet run end to end: an overlapping copy against a live workflow.

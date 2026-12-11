@@ -52,6 +52,14 @@ test('endings-4a: duplicate webhook is skipped, 200, original event untouched', 
   assert.deepEqual(row.details, { reason: g.reason, webhook_id: 'wh-4a-1', checkout_id: '3300000004' });
 });
 
+test('endings-4a: duplicate webhook while the first copy is still processing: 503 so Shopify retries later', async () => {
+  const g = guard({ verdict: 'duplicate', http_status: 503, reason: 'Still being processed (received 2 times): retry later' });
+  const row = await run('duplicate-webhook.js', { input: g, g });
+  assert.equal(row.outcome, 'skipped');
+  assert.equal(row.status_code, 503);
+  assert.deepEqual(row.body, { status: 'busy' });
+});
+
 test('endings-4a: duplicate checkout is skipped, 200, completed', async () => {
   const row = await run('duplicate-checkout.js', { s: saved({ cart_row_id: null, save_result: 'duplicate' }) });
   common(row);

@@ -1,7 +1,8 @@
 // SUB · Shopify Webhook Guard → "Verify Shopify signature"
 // Shopify signs every webhook: base64( HMAC-SHA256(raw request body, webhook secret) ).
 // We recompute it from the RAW bytes (re-serialised JSON would not match) and compare in constant time.
-// Input: the Webhook node's item (headers + body + the raw body as binary "data").
+// Input: the Webhook node's item (headers + body + the raw body as binary "data"), plus caller_execution_id
+// (the calling run's n8n execution id, added by the caller's "Add run number" node; passed on to the claim).
 const crypto = require('crypto');
 
 const item = $input.first();
@@ -37,5 +38,6 @@ return [{
     shop_domain: h['x-shopify-shop-domain'] || null,
     headers: h,
     body: item.json.body ?? null,
+    caller_execution_id: item.json.caller_execution_id ?? null,
   },
 }];

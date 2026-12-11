@@ -21,7 +21,7 @@ To use a file: open the matching node in n8n, select all of its code, and paste 
 
 | File | n8n node | Runs after | outcome | Reply | Delivery marked |
 |---|---|---|---|---|---|
-| `duplicate-webhook.js` | Ending: duplicate webhook | Route by verdict (duplicate) | skipped | 200 | unchanged |
+| `duplicate-webhook.js` | Ending: duplicate webhook | Route by verdict (duplicate) | skipped | 200 (503 `busy` while the first copy is still processing, so Shopify retries) | unchanged |
 | `rejected.js` | Ending: rejected | Route by verdict (rejected) | rejected | 401 | not recorded |
 | `invalid-payload.js` | Ending: invalid payload | Payload valid? (false) | rejected | 400 | failed |
 | `db-failure.js` | Ending: DB failure | Save customer + order (error output) | error (+ Slack alert) | 500 | failed (Shopify's retry is let through) |
@@ -157,7 +157,7 @@ Not in a file: **Route by verdict** (Switch on the guard's answer), **Checkout v
 | File | n8n node | Runs after | outcome | Reply |
 |---|---|---|---|---|
 | `saved.js` | Ending: saved | Saved as new? (true) | success | 200 `saved` |
-| `duplicate-webhook.js` | Ending: duplicate webhook | Route by verdict (guard says duplicate) | skipped | 200 `duplicate` |
+| `duplicate-webhook.js` | Ending: duplicate webhook | Route by verdict (guard says duplicate) | skipped | 200 `duplicate` (503 `busy` while the first copy is still processing) |
 | `duplicate-checkout.js` | Ending: duplicate checkout | Saved as new? (false) | skipped | 200 `duplicate` |
 | `already-completed.js` | Ending: already completed | Already paid? (true) | skipped | 200 `already_completed` |
 | `invalid-checkout.js` | Ending: invalid checkout | Checkout valid? (false) | rejected | 400 `invalid` |
@@ -243,7 +243,7 @@ Not in a file: **Request valid?**, **Request is new?**, **AI turned on?**, **AI 
 
 | File | n8n node | Runs after | outcome | Reply | Delivery marked |
 |---|---|---|---|---|---|
-| `duplicate-webhook.js` | Ending: duplicate webhook | Route by verdict (duplicate) | skipped | 200 | unchanged |
+| `duplicate-webhook.js` | Ending: duplicate webhook | Route by verdict (duplicate) | skipped | 200 (503 `busy` while the first copy is still processing, so Shopify retries) | unchanged |
 | `rejected.js` | Ending: rejected | Route by verdict (rejected) | rejected | 401 | not recorded |
 | `invalid-payload.js` | Ending: invalid payload | Payload valid? (false) | rejected | 400 | failed |
 | `db-failure.js` | Ending: DB failure | Save stock level (error output) | error (+ Slack alert) | 500 | failed (Shopify's retry is let through) |
@@ -299,9 +299,10 @@ Never write a dollar sign followed by a number inside these SQL comments: n8n fi
 
 | File | n8n node | Node type | What it does |
 |---|---|---|---|
-| `01-verify-shopify-signature.js` | Verify Shopify signature | Code | Recomputes Shopify's HMAC signature from the raw body and compares it |
-| `02-claim-webhook-id.sql` | Claim webhook ID (idempotency) | Postgres | Records the delivery ID in `processed_events` and reports whether it was seen before |
-| `03-decide-verdict.js` | Decide verdict | Code | One answer for the caller: `process`, `duplicate` or `rejected` |
+| `00-caller-add-run-number.js` | Add run number (in the **callers**: Modules 1, 4a, 6a, between Webhook and the Guard) | Code | Adds the calling run's n8n execution id (`caller_execution_id`), keeping the raw-body binary. The Guard runs as a sub-workflow with its own id, so the caller passes its own (Phase 5) |
+| `01-verify-shopify-signature.js` | Verify Shopify signature | Code | Recomputes Shopify's HMAC signature from the raw body and compares it; passes `caller_execution_id` on |
+| `02-claim-webhook-id.sql` | Claim webhook ID (idempotency) | Postgres | Records the delivery ID in `processed_events` and reports whether it was seen before. Labels the ticket with the caller's run number (`execution_reference`); a retry of a `failed` ticket takes the new run's number, a duplicate keeps the original |
+| `03-decide-verdict.js` | Decide verdict | Code | One answer for the caller: `process`, `duplicate` or `rejected`. A duplicate of a finished ticket gets `http_status` 200; of a ticket still `processing`, 503 ("busy, retry later"), so Shopify keeps retrying if that first run died (Phase 5 final review). Copies of a processing ticket don't move `last_received_at`, so the 20-minute sweep isn't pushed back |
 
 ## sub-log-automation-event/ (workflow: "SUB · Log Automation Event")
 
@@ -326,5 +327,21 @@ The paperwork at the end of every module run. A module sends one item: `outcome`
 | `03-result.js` | Result | Code | Returns `{ logged, alerted }` to the calling module |
 
 Nodes not in files: **Kind of ending** (Switch: 5 outputs plus `unknown`), **Alert on Slack** (calls SUB · Notify Slack), and **Log** (calls SUB · Log Automation Event, set to continue on error so a failed log never fails the module's run).
+
+## sub-error-handler/ (workflow: "SUB · Error Handler", Phase 5)
+
+The central safety net. Every module has **Settings → Error workflow = SUB · Error Handler**. n8n starts it when a module's **automatic** run (webhook, schedule) **crashes**; manual editor runs never reach it. Expected failures don't come here either: they end at SUB · Finish run with a successful run. Tests: `tests/sub-workflows/error-handler*.test.js`, `guard-run-number.test.js`. Migration: `database/migrations/2026-12-10-phase-5-error-handler.sql`.
+
+| File | n8n node | Node type | What it does |
+|---|---|---|---|
+| `01-describe-crash.js` | Describe the crash | Code | From the Error Trigger data: the module's log name, run number, failed node and error text (emails masked, 300 characters max). A failure inside a trigger (no run number) is still described |
+| `02-record-and-release.sql` | Record + release | Postgres | One `failed` row in `automation_logs` (`workflow/crashed`) and releases the Shopify ticket labelled with **this** run's number, `processing` → `failed`, so the Guard lets Shopify's retry through. On error: continue |
+| `03-build-alert.js` | Build alert | Code | The Slack text (always sent, even if the log write failed); escapes `& < >` so error text can't ping the channel (security fix L2) |
+| `04-sweep-release.sql` | Release stuck tickets | Postgres | Every 20 minutes: Shopify tickets (`source = 'shopify'`, fix L1) still `processing` over 20 minutes are released (hard-crash backstop) |
+| `05-sweep-alert.js` | Sweep result | Code | Nothing released → skip (no log, no Slack). Otherwise the log fields (`processed_events/sweep`) and the Slack text |
+
+Nodes not in files: **Error Trigger**, **Join crash + result** (Merge by position), **Slack: crash alert** / **Slack: sweep alert** (SUB · Notify Slack), **Every 20 minutes** (Schedule), **Anything released?** (IF), **Log sweep** (SUB · Log Automation Event). SUB · Error Handler has no error workflow of its own.
+
+**For any future Shopify module:** releasing a crashed run's ticket is safe only because each module also de-duplicates at the business level (`orders.shopify_order_id` UNIQUE, `abandoned_carts.checkout_id` and `inventory_logs.source_event_id` ON CONFLICT DO NOTHING). Keep such a check in new modules, and add the **Add run number** node before the Guard.
 
 Query parameters for the Postgres nodes are written at the top of each `.sql` file.

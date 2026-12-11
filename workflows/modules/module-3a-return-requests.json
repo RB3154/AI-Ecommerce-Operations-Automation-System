@@ -1038,7 +1038,8 @@
       "executionOrder": "v1",
       "binaryMode": "separate",
       "timezone": "Asia/Kolkata",
-      "availableInMCP": true
+      "availableInMCP": true,
+      "errorWorkflow": "subErrorHandler1"
     },
     "staticData": null,
     "meta": null,

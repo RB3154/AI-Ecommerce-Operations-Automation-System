@@ -1,0 +1,431 @@
+{
+  "id": "subErrorHandler1",
+  "name": "SUB · Error Handler",
+  "description": "Central safety net (Phase 5). Path A: n8n starts it when a linked module's automatic run CRASHES (Error Trigger): one failed automation_logs row, the crashed run's Shopify ticket released (processing → failed) so Shopify's retry is processed, one Slack alert. Path B: every 20 minutes, releases any Shopify ticket stuck in processing over 20 minutes (hard-crash backstop); logs and alerts only when it released something. Expected failures never come here: they end at SUB · Finish run with a successful run.",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## ① A linked workflow crashed\nn8n starts this path when an **automatic** run (webhook, schedule) of a linked module fails. Manual editor runs never come here.\n**Describe the crash** masks emails and cuts the error to 300 characters.",
+        "width": 512,
+        "height": 396,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -56,
+        -216
+      ],
+      "id": "197a9fd4-3ffa-573d-8696-25445a6ee0f5",
+      "name": "① Crash reported by n8n"
+    },
+    {
+      "parameters": {
+        "content": "## ② Record + release, then alert\nOne **failed** log row; the Shopify ticket claimed by **this** run goes processing → failed, so Shopify's retry gets through the Guard.\nThe Slack alert goes out even if the log write fails.",
+        "width": 972,
+        "height": 396,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        496,
+        -216
+      ],
+      "id": "ce300c4a-41e4-5ae4-866b-217560575876",
+      "name": "② Record, release, alert"
+    },
+    {
+      "parameters": {
+        "content": "## ③ Sweep (hard-crash backstop)\nEvery 20 minutes: tickets stuck in **processing** over 20 minutes are released. A log row and a Slack alert **only** when something was released.",
+        "width": 1272,
+        "height": 500,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -56,
+        260
+      ],
+      "id": "841362f8-71d4-53f9-8481-a9e25f866e14",
+      "name": "③ Sweep every 20 minutes"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "738d1d7f-298e-5fe0-823c-893fb4e2b65e",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "// SUB · Error Handler, Path A\n// n8n node: \"Describe the crash\" (Code node, Mode: Run Once for All Items, Language: JavaScript)\n// Input: the Error Trigger item, sent by n8n when a linked workflow's AUTOMATIC run fails:\n//   { execution: { id, url, error: { message, stack }, lastNodeExecuted, mode }, workflow: { id, name } }\n//   or, when the failure was inside a trigger node: { trigger: { error: { message } }, workflow: { id, name } }\n// Output: one item describing the crash for \"Record + release\" and \"Build alert\".\n// The error text is masked (emails) and cut to 300 characters: a Postgres error can contain a whole query.\n\nconst LOG_NAMES = {\n  BXXFRoAGW2ISqNjw: 'order-management',\n  m2aKnowledgeBas1: 'knowledge-base',\n  m2bSupportFlow01: 'customer-support',\n  m3aReturnsFlow01: 'return-requests',\n  m3bRefundDecide1: 'refund-decision',\n  m4aCartReceived1: 'cart-received',\n  m4bCartRecover01: 'cart-recovery',\n  m5RecommendFlw01: 'product-recommendations',\n  '7utvIInyxWOTKjfS': 'inventory-update',\n  '8Fo5Dhrh85jF2IyT': 'daily-inventory-report',\n  m7BizReportFlow1: 'business-report',\n};\nconst MAX_MESSAGE = 300;\nconst maskEmails = (t) => String(t).replace(/([^\\s@<>\"'(),;:])[^\\s@<>\"'(),;:]*@([^\\s@<>\"'(),;:]+)/g, '$1***@$2');\n\nconst item = $input.first().json;\nconst workflow = item.workflow || {};\nconst execution = item.execution || null;\nconst rawMessage = (execution && execution.error && execution.error.message)\n  || (item.trigger && item.trigger.error && item.trigger.error.message)\n  || 'Unknown error';\nconst message = maskEmails(String(rawMessage).replace(/\\s+/g, ' ').trim()).slice(0, MAX_MESSAGE);\n\nreturn [{\n  json: {\n    workflow_name: LOG_NAMES[workflow.id] || workflow.name || 'unknown workflow',\n    n8n_workflow_id: workflow.id || null,\n    n8n_workflow_name: workflow.name || null,\n    execution_reference: execution && execution.id != null ? String(execution.id) : null,\n    failed_node: (execution && execution.lastNodeExecuted) || null,\n    error_message: message,\n    is_trigger_failure: !execution,\n    is_simulated: ($env.APP_MODE || 'mock').trim().toLowerCase() !== 'live',\n  },\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "171e033c-709d-5e70-8d1c-7bb41d117993",
+      "name": "Describe the crash"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- SUB · Error Handler → \"Record + release\" (Postgres, Execute Query; Settings: Always Output Data on,\n-- On Error: Continue (using regular output), so the Slack alert still goes out if this fails)\n-- Query Parameters (Options → Query Parameters), in Expression mode:\n-- [ $json.workflow_name, $json.execution_reference, $json.failed_node, $json.error_message, JSON.stringify({ failed_node: $json.failed_node, n8n_workflow_id: $json.n8n_workflow_id, n8n_workflow_name: $json.n8n_workflow_name, execution_reference: $json.execution_reference, is_trigger_failure: $json.is_trigger_failure, is_simulated: $json.is_simulated }) ]\n-- (Shown WITHOUT its double curly braces on purpose: n8n evaluates curly-brace expressions even inside SQL comments.\n--  Type the braces around this list in the Query Parameters box.)\n--\n-- 1. Writes one failed row in automation_logs (event type workflow/crashed).\n-- 2. Releases the Shopify ticket that THIS crashed run claimed: processing -> failed, so the Guard lets\n--    Shopify's retry through. Only a ticket still processing AND labelled with this run number is touched:\n--    another run's ticket, or a finished one, is never changed. No run number (trigger failure) = nothing released.\nWITH args AS (\n  SELECT $1::text AS workflow_name, $2::text AS exec_ref, $3::text AS node, $4::text AS message, $5::jsonb AS details\n),\nlog AS (\n  INSERT INTO automation_logs (workflow_name, execution_reference, event_type, execution_status, error_message, details)\n  SELECT workflow_name, exec_ref, 'workflow/crashed', 'failed', message, COALESCE(details, '{}'::jsonb) FROM args\n  RETURNING id\n),\nreleased AS (\n  UPDATE processed_events p\n     SET status = 'failed',\n         error_message = 'run ' || a.exec_ref || ' crashed at ' || COALESCE(a.node, 'the trigger')\n    FROM args a\n   WHERE a.exec_ref IS NOT NULL\n     AND p.execution_reference = a.exec_ref\n     AND p.status = 'processing'\n  RETURNING p.id\n)\nSELECT (SELECT id FROM log) AS log_id, (SELECT count(*) FROM released)::int AS events_released;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.workflow_name, $json.execution_reference, $json.failed_node, $json.error_message, JSON.stringify({ failed_node: $json.failed_node, n8n_workflow_id: $json.n8n_workflow_id, n8n_workflow_name: $json.n8n_workflow_name, execution_reference: $json.execution_reference, is_trigger_failure: $json.is_trigger_failure, is_simulated: $json.is_simulated }) ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        560,
+        -80
+      ],
+      "id": "a8f9003a-070c-57bb-8560-ae611aa20085",
+      "name": "Record + release",
+      "credentials": {
+        "postgres": {
+          "id": "FSAEUXbCbVPIHYm1",
+          "name": "Ecommerce DB"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "e29d0beb-32a9-57c1-8e59-6152b80ebb87",
+      "name": "Join crash + result"
+    },
+    {
+      "parameters": {
+        "jsCode": "// SUB · Error Handler, Path A\n// n8n node: \"Build alert\" (Code node, Mode: Run Once for All Items, Language: JavaScript)\n// Input: \"Describe the crash\" joined by position with \"Record + release\" (Merge \"Join crash + result\"):\n//   { ...crash, log_id, events_released }   the log row was written\n//   { ...crash, error }                      writing the log failed (Record + release: On Error = continue)\n// Output: { text } for SUB · Notify Slack. The alert always goes out, even when the log could not be written.\n\n// Slack turns <!channel>, <@user> and <link|text> into real pings and links, so every outside text is\n// escaped the way Slack documents (& < >) before it goes into the message (security fix L2).\nconst esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst raw = $input.first().json;\nconst c = { ...raw, workflow_name: esc(raw.workflow_name), failed_node: esc(raw.failed_node), error_message: esc(raw.error_message) };\nlet text;\nif (c.is_trigger_failure) {\n  text = `⚠️ ${c.workflow_name}: the trigger failed: ${c.error_message}.`;\n} else {\n  text = `⚠️ ${c.workflow_name} crashed at \"${c.failed_node}\": ${c.error_message} (execution ${c.execution_reference}).`;\n  if (c.log_id == null) text += ' Could not write the log row.';\n  else if (Number(c.events_released) > 0) text += ' The Shopify ticket was released, so a retry or re-send of this delivery will be processed. If the run had already saved the data, check that its follow-up steps (email, Slack) ran.';\n}\nif (c.is_trigger_failure && c.log_id == null) text += ' Could not write the log row.';\n\nreturn [{ json: { text } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "89611315-444a-54d8-8425-d6158637f9f1",
+      "name": "Build alert"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "P6XQfciNsSq2ISqv",
+          "mode": "list",
+          "cachedResultName": "SUB · Notify Slack"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1280,
+        0
+      ],
+      "id": "bd665446-8ded-526a-8c82-837bcda2e67e",
+      "name": "Slack: crash alert"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 20
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        440
+      ],
+      "id": "f7de8eec-063f-55ca-8725-1c7021f0cc4c",
+      "name": "Every 20 minutes"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- SUB · Error Handler → \"Release stuck tickets\" (Postgres, Execute Query; runs every 20 minutes)\n-- No query parameters.\n--\n-- Backstop for hard crashes (n8n itself died, so no error workflow ran): any Shopify ticket (source 'shopify') still\n-- processing 20 minutes after its last delivery is released (processing -> failed), so the Guard lets\n-- Shopify's next retry through. No run in this project takes anywhere near 20 minutes.\n-- Returns one row: how many were released and their event types (no customer data).\nWITH released AS (\n  UPDATE processed_events\n     SET status = 'failed',\n         error_message = 'released by sweep: stuck in processing over 20 minutes'\n   WHERE source = 'shopify'           -- only Shopify tickets (other senders may use this table later)\n     AND status = 'processing'\n     AND last_received_at < now() - interval '20 minutes'\n  RETURNING event_type\n)\nSELECT count(*)::int AS released,\n       COALESCE(jsonb_agg(DISTINCT event_type ORDER BY event_type), '[]'::jsonb) AS event_types\nFROM released;\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        240,
+        440
+      ],
+      "id": "bd276235-5658-553e-8235-7c519f6869cc",
+      "name": "Release stuck tickets",
+      "credentials": {
+        "postgres": {
+          "id": "FSAEUXbCbVPIHYm1",
+          "name": "Ecommerce DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// SUB · Error Handler, Path B (sweep)\n// n8n node: \"Sweep result\" (Code node, Mode: Run Once for All Items, Language: JavaScript)\n// Input: the one row from \"Release stuck tickets\": { released, event_types }\n// Output: { skip: true } when nothing was released (no log row, no Slack every 20 minutes);\n// otherwise the log fields for SUB · Log Automation Event plus the Slack text.\n\nconst { released, event_types } = $input.first().json;\nconst n = Number(released) || 0;\nif (n === 0) return [{ json: { skip: true } }];\n\nconst types = (Array.isArray(event_types) ? event_types : []).join(', ');\nconst what = n === 1 ? 'Shopify delivery' : 'Shopify deliveries';\nreturn [{\n  json: {\n    skip: false,\n    workflow_name: 'error-handler',\n    execution_reference: String($execution.id),\n    event_type: 'processed_events/sweep',\n    execution_status: 'failed',\n    error_message: `Released ${n} ${what} stuck in processing over 20 minutes (${types})`,\n    details: { released: n, event_types: Array.isArray(event_types) ? event_types : [], is_simulated: ($env.APP_MODE || 'mock').trim().toLowerCase() !== 'live' },\n    text: `⚠️ Sweep: released ${n} stuck ${what} (${types}), so Shopify's next retry will be processed.`,\n  },\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        440
+      ],
+      "id": "715099f1-2edc-56fb-8276-7669c12ce331",
+      "name": "Sweep result"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              },
+              "id": "938286d1-35b7-522d-85dc-d506edbe25da"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        440
+      ],
+      "id": "7c806810-c70b-5b6b-87d9-46e79c7456ec",
+      "name": "Anything released?"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "MSAn7N1X66i3Jk9K",
+          "mode": "list",
+          "cachedResultName": "SUB · Log Automation Event"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        960,
+        440
+      ],
+      "id": "1c97eebb-0324-5b5f-8b67-a76091b6a2b4",
+      "name": "Log sweep"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "P6XQfciNsSq2ISqv",
+          "mode": "list",
+          "cachedResultName": "SUB · Notify Slack"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        960,
+        600
+      ],
+      "id": "8dd99fbb-3de6-54e0-802d-848cee0280bc",
+      "name": "Slack: sweep alert"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Describe the crash",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Describe the crash": {
+      "main": [
+        [
+          {
+            "node": "Record + release",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Join crash + result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record + release": {
+      "main": [
+        [
+          {
+            "node": "Join crash + result",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Join crash + result": {
+      "main": [
+        [
+          {
+            "node": "Build alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build alert": {
+      "main": [
+        [
+          {
+            "node": "Slack: crash alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 20 minutes": {
+      "main": [
+        [
+          {
+            "node": "Release stuck tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release stuck tickets": {
+      "main": [
+        [
+          {
+            "node": "Sweep result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sweep result": {
+      "main": [
+        [
+          {
+            "node": "Anything released?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything released?": {
+      "main": [
+        [
+          {
+            "node": "Log sweep",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack: sweep alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Asia/Kolkata",
+    "availableInMCP": true
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": {},
+  "tags": [],
+  "isArchived": false
+}

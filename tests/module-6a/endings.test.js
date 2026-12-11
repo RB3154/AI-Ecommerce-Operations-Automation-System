@@ -33,6 +33,15 @@ test('duplicate webhook: skipped, 200, leaves the original delivery alone', asyn
   assert.deepEqual(row.body, { status: 'duplicate', reason: g.reason });
 });
 
+test('duplicate webhook while the first copy is still processing: 503 so Shopify retries later', async () => {
+  const g = guard({ verdict: 'duplicate', http_status: 503, reason: 'Still being processed (received 2 times): retry later' });
+  const [row] = await runCodeNode(DIR + 'duplicate-webhook.js', { executionId: '800', input: [g],
+    nodes: { 'Guard: verify + de-duplicate': { json: g } } });
+  assert.equal(row.outcome, 'skipped');
+  assert.equal(row.status_code, 503);
+  assert.deepEqual(row.body, { status: 'busy', reason: g.reason });
+});
+
 test('rejected: 401, never recorded as a delivery', async () => {
   const g = guard({ verdict: 'rejected', reason: 'Invalid HMAC signature', event_row_id: null });
   const [row] = await runCodeNode(DIR + 'rejected.js', { executionId: '800', input: [g],

@@ -31,6 +31,7 @@ workflows/
 | `sub-shopify-webhook-guard.json` | SUB · Shopify Webhook Guard | `MAIbciX6PaG4JlFj` | Verifies the Shopify signature and catches repeated deliveries; answers `process`, `duplicate` or `rejected` |
 | `sub-log-automation-event.json` | SUB · Log Automation Event | `MSAn7N1X66i3Jk9K` | Writes one row to `automation_logs` and marks the delivery completed or failed |
 | `sub-notify-slack.json` | SUB · Notify Slack | `P6XQfciNsSq2ISqv` | Posts a message to the Slack channel and reports `slack_ok` / `slack_error` |
+| `sub-error-handler.json` | SUB · Error Handler | `subErrorHandler1` | Phase 5 safety net. Error Trigger: when a linked module's automatic run crashes, writes a `failed` log row, releases that run's Shopify ticket so Shopify's retry is processed, and alerts Slack. Schedule every 20 minutes: releases Shopify tickets stuck in `processing` over 20 minutes. Every module links to it (Settings → Error workflow) |
 | `sub-finish-run.json` | SUB · Finish run | `subFinishRun0001` | End of every module run: a Switch on `outcome` logs the ending, and for errors alerts Slack first. Calls SUB · Notify Slack and SUB · Log Automation Event, so import and publish it after those two |
 
 ## Importing

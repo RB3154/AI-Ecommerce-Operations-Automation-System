@@ -91,6 +91,7 @@ docker compose exec n8n n8n publish:workflow --id=MAIbciX6PaG4JlFj   # SUB · Sh
 docker compose exec n8n n8n publish:workflow --id=MSAn7N1X66i3Jk9K   # SUB · Log Automation Event
 docker compose exec n8n n8n publish:workflow --id=P6XQfciNsSq2ISqv   # SUB · Notify Slack
 docker compose exec n8n n8n publish:workflow --id=subFinishRun0001   # SUB · Finish run (after Notify Slack and Log)
+docker compose exec n8n n8n publish:workflow --id=subErrorHandler1   # SUB · Error Handler (crash alerts + the 20-minute sweep)
 docker compose exec n8n n8n publish:workflow --id=BXXFRoAGW2ISqNjw   # Module 1 · Order Management
 docker compose exec n8n n8n publish:workflow --id=7utvIInyxWOTKjfS   # Module 6a · Inventory Update
 docker compose exec n8n n8n publish:workflow --id=8Fo5Dhrh85jF2IyT   # Module 6b · Daily Inventory Report (starts the 09:00 schedule)
@@ -107,6 +108,7 @@ docker compose restart n8n
 - Sub-workflows must be **published** first: n8n refuses to publish a workflow that calls an unpublished sub-workflow. A published parent runs the published version of each sub-workflow.
 - The files in `workflows/` are exports of the workflows as built and tested in n8n: `workflows/sub-workflows/` (shared helpers) and `workflows/modules/` (one file per module). `--separate` only reads the folder it is given, so each folder is imported with its own command. See [workflows/README.md](../workflows/README.md). The scripts inside the Code and Postgres nodes are also kept as separate files in `code-nodes/`.
 - Re-running the import overwrites the workflows with the versions in `workflows/`. Publish them again afterwards.
+- **SUB · Error Handler** (Phase 5) is imported with the other sub-workflows. Every module's settings already name it as the error workflow, so publish it with the subs. It runs when a module's **automatic** run crashes (not for manual editor runs): one `failed` row in `automation_logs`, the crashed run's Shopify ticket released so Shopify's retry is processed, and a Slack alert. Its 20-minute schedule releases Shopify tickets stuck in `processing`, and logs/alerts only when it released something. Existing databases need `database/migrations/2026-12-10-phase-5-error-handler.sql` first (same command style as the Module 4 migration).
 
 ## 5. Send a test order (mock mode)
 ```bash

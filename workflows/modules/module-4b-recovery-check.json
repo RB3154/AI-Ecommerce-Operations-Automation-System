@@ -813,7 +813,8 @@
       "executionOrder": "v1",
       "binaryMode": "separate",
       "timezone": "Asia/Kolkata",
-      "availableInMCP": true
+      "availableInMCP": true,
+      "errorWorkflow": "subErrorHandler1"
     },
     "staticData": {
       "node:Every 6 hours": {

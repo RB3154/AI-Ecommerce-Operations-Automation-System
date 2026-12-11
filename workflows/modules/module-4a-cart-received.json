@@ -12,13 +12,13 @@
         "parameters": {
           "content": "## ① Security guard\nReally from Shopify? Seen this delivery before?",
           "height": 376,
-          "width": 692,
+          "width": 932,
           "color": 6
         },
         "type": "n8n-nodes-base.stickyNote",
         "typeVersion": 1,
         "position": [
-          -56,
+          -296,
           -176
         ],
         "id": "9a61b671-87ea-5224-b193-ebf3dd50679c",
@@ -84,7 +84,7 @@
         "type": "n8n-nodes-base.webhook",
         "typeVersion": 2.2,
         "position": [
-          0,
+          -240,
           0
         ],
         "id": "5cbcd3c6-3e52-566a-a9dd-61fe3aedb3c1",
@@ -356,7 +356,7 @@
       },
       {
         "parameters": {
-          "jsCode": "// Ending: duplicate webhook. Runs on the \"duplicate\" output of \"Route by verdict\". → \"Reply\" (200) → SUB · Finish run.\n// Shopify re-sent a delivery we already received (same X-Shopify-Webhook-Id). Nothing was done twice.\nconst g = $('Guard: verify + de-duplicate').first().json;\nconst id = g.body && g.body.id !== undefined ? String(g.body.id) : null;\n\nreturn [{\n  json: {\n    workflow_name: 'cart-received',\n    event_type: 'checkouts/create',\n    outcome: 'skipped',\n    execution_reference: $execution.id,\n    error_message: null,\n    details: { reason: g.reason, webhook_id: g.webhook_id, checkout_id: id },\n    event_row_id: null,      // leave the original delivery's status as it is\n    event_status: null,\n    status_code: 200,\n    body: { status: 'duplicate' },\n  },\n}];\n"
+          "jsCode": "// Ending: duplicate webhook. Runs on the \"duplicate\" output of \"Route by verdict\". → \"Reply\" (200) → SUB · Finish run.\n// Shopify re-sent a delivery we already received (same X-Shopify-Webhook-Id). Nothing was done twice.\n// If the first copy is still processing, the Guard says 503 (busy): Shopify retries later instead of giving up.\nconst g = $('Guard: verify + de-duplicate').first().json;\nconst busy = g.http_status === 503;\nconst id = g.body && g.body.id !== undefined ? String(g.body.id) : null;\n\nreturn [{\n  json: {\n    workflow_name: 'cart-received',\n    event_type: 'checkouts/create',\n    outcome: 'skipped',\n    execution_reference: $execution.id,\n    error_message: null,\n    details: { reason: g.reason, webhook_id: g.webhook_id, checkout_id: id },\n    event_row_id: null,      // leave the original delivery's status as it is\n    event_status: null,\n    status_code: busy ? 503 : 200,\n    body: { status: busy ? 'busy' : 'duplicate' },\n  },\n}];\n"
         },
         "type": "n8n-nodes-base.code",
         "typeVersion": 2,
@@ -491,6 +491,19 @@
         "id": "b87c58b3-e24a-5d91-946d-c54a2408074d",
         "name": "Finish run",
         "notes": "SUB · Finish run: logs the ending to automation_logs; for errors it alerts Slack first."
+      },
+      {
+        "parameters": {
+          "jsCode": "// Callers of SUB · Shopify Webhook Guard (Modules 1, 4a, 6a) → \"Add run number\"\n// (Code node between Webhook and \"Guard: verify + de-duplicate\"; Mode: Run Once for All Items, JavaScript)\n// Adds THIS run's n8n execution id, so the Guard can label the Shopify ticket with it. If this run later\n// crashes, SUB · Error Handler gets this same id from n8n and releases exactly that ticket.\n// The Guard runs as a sub-workflow with its own execution id, which is why the caller has to pass its own.\n// The binary raw body is kept untouched: the Guard checks the Shopify signature on it.\nreturn $input.all().map((item) => ({\n  json: { ...item.json, caller_execution_id: String($execution.id) },\n  binary: item.binary,\n}));\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "1200fd9f-a064-583a-88b6-7a7fd14f93d6",
+        "name": "Add run number"
       }
     ],
     "connections": {
@@ -509,7 +522,7 @@
         "main": [
           [
             {
-              "node": "Guard: verify + de-duplicate",
+              "node": "Add run number",
               "type": "main",
               "index": 0
             }
@@ -711,13 +724,25 @@
             }
           ]
         ]
+      },
+      "Add run number": {
+        "main": [
+          [
+            {
+              "node": "Guard: verify + de-duplicate",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
       }
     },
     "settings": {
       "executionOrder": "v1",
       "binaryMode": "separate",
       "timezone": "Asia/Kolkata",
-      "availableInMCP": true
+      "availableInMCP": true,
+      "errorWorkflow": "subErrorHandler1"
     },
     "staticData": null,
     "meta": null,

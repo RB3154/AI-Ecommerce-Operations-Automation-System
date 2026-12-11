@@ -64,7 +64,7 @@ test('find-due: previous_opening only from a sent reminder 1', () => {
 
 test('find-due: oldest first and at most max_carts_per_run', () => {
   const setup = settingSetup('max_carts_per_run', 2)
-    + 'UPDATE abandoned_carts SET accepts_marketing = false WHERE checkout_id < 3300009200;\n'
+    + 'UPDATE abandoned_carts SET accepts_marketing = false WHERE checkout_id NOT BETWEEN 3300009200 AND 3300009299;\n'
     + testCartSetup({ checkoutId: 3300009201, nextDueHoursAgo: 1 })
     + testCartSetup({ checkoutId: 3300009202, email: 'rohan.gupta@example.com', nextDueHoursAgo: 3 })
     + testCartSetup({ checkoutId: 3300009203, email: 'arjun.mehta@example.com', nextDueHoursAgo: 2 });

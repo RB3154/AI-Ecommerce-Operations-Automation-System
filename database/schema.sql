@@ -275,8 +275,12 @@ CREATE TABLE processed_events (
   first_received_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_received_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   completed_at       TIMESTAMPTZ,
+  execution_reference TEXT,                            -- n8n run that claimed it (Phase 5 error handler)
   UNIQUE (source, event_id)
 );
+-- SUB · Error Handler releases a crashed run's ticket by its run number.
+CREATE INDEX processed_events_processing_exec_idx
+  ON processed_events (execution_reference) WHERE status = 'processing';
 
 -- -----------------------------------------------------------------------------
 -- reports: historical business reports (Module 7)
