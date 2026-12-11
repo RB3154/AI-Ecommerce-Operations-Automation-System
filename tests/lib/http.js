@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 
 const { localBase } = require('./local');
+const { assertMockMode } = require('./env');
 
 const BASE = localBase(process.env.N8N_BASE || 'http://localhost:5679');
 
@@ -25,7 +26,8 @@ async function postRaw(path, raw, headers) {
 const postJson = (path, body, headers = {}) => postRaw(path, JSON.stringify(body), headers);
 
 // Signs the exact bytes it sends (re-serialising would change them).
-function postShopify(path, payload, { topic, webhookId, secret }) {
+async function postShopify(path, payload, { topic, webhookId, secret }) {
+  assertMockMode();
   const raw = JSON.stringify(payload);
   return postRaw(path, raw, {
     'X-Shopify-Topic': topic,

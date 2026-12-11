@@ -25,4 +25,10 @@ const secret = (name, env = readEnv()) => {
   return v;
 };
 
-module.exports = { readEnv, secret, ROOT };
+// Shopify live demo: mock senders stop while APP_MODE=live, so fake data is never saved as real.
+function assertMockMode(env = readEnv()) {
+  if ((process.env.APP_MODE || env.APP_MODE) === 'live')
+    throw new Error('APP_MODE is live: mock senders are off so fake data is never saved as real. Set APP_MODE=mock first.');
+}
+
+module.exports = { readEnv, secret, assertMockMode, ROOT };

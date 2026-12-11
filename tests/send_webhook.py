@@ -43,6 +43,8 @@ def main():
     args = p.parse_args()
 
     env = read_env(os.path.join(ROOT, ".env"))
+    if (os.environ.get("APP_MODE") or env.get("APP_MODE")) == "live":
+        sys.exit("APP_MODE is live: mock senders are off so fake data is never saved as real. Set APP_MODE=mock first.")
     secret = os.environ.get("SHOPIFY_WEBHOOK_SECRET") or env.get("SHOPIFY_WEBHOOK_SECRET")
     if not secret:
         sys.exit("SHOPIFY_WEBHOOK_SECRET is not set in .env")

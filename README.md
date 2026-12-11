@@ -8,7 +8,8 @@ needs a person's click.
 
 > **Status:** all six phases are complete (foundation, 7 modules, AI, reliability, testing and documentation).
 > It runs in **mock mode**: Shopify data is simulated in Postgres, emails go to Mailpit, refunds are recorded as
-> `simulated`. A Shopify development store can be connected with `APP_MODE=live`.
+> `simulated`. A Shopify development store can be connected with `APP_MODE=live`
+> through a demo-only tunnel that exposes just the Shopify webhooks ([setup and runbook](docs/shopify-live-setup.md)).
 
 ## What it automates
 
@@ -78,12 +79,13 @@ refund). Click any image for full size.
 | **Mailpit:** the journey's three emails<br>[![Mailpit](docs/screenshots/09-mailpit-journey-emails.png)](docs/screenshots/09-mailpit-journey-emails.png) | **Order confirmation:** marked as a simulated order<br>[![Order email](docs/screenshots/10-order-confirmation-email.png)](docs/screenshots/10-order-confirmation-email.png) |
 | **Refund approved by a person:** simulated refund reference<br>[![Refund email](docs/screenshots/11-refund-approved-email.png)](docs/screenshots/11-refund-approved-email.png) | **Used or fake approval link:** refused (HTTP 410)<br>[![Link not valid](docs/screenshots/12-refund-link-no-longer-valid.png)](docs/screenshots/12-refund-link-no-longer-valid.png) |
 | **Langfuse: a support answer, word for word:** question in, reply out, tagged `answered`, email masked<br>[![Langfuse trace](docs/screenshots/13-langfuse-2b-trace.png)](docs/screenshots/13-langfuse-2b-trace.png) | **Langfuse: what the AI read:** the 4 knowledge-base chunks behind that answer, in ranking order<br>[![Langfuse chunks](docs/screenshots/14-langfuse-2b-chunks.png)](docs/screenshots/14-langfuse-2b-chunks.png) |
+| **Real Shopify store (live mode):** order #1002 placed in a Shopify development store, delivered through the demo tunnel, signature-checked, saved as `is_simulated = false`; only Name + Email were granted, so the address shows the country alone<br>[![Live Shopify order email](docs/screenshots/15-live-shopify-order-email.png)](docs/screenshots/15-live-shopify-order-email.png) | |
 
 ## Tests
 
 | Kind | How to run | What it covers |
 |---|---|---|
-| Unit tests | `node --test tests/lib/*.test.js tests/journey/*.test.js tests/ai-quality/*.test.js tests/sub-workflows/*.test.js tests/module-*/*.test.js` | Every Code node and SQL query (SQL runs in a transaction that is rolled back); sends nothing |
+| Unit tests | `node --test tests/lib/*.test.js tests/journey/*.test.js tests/ai-quality/*.test.js tests/sub-workflows/*.test.js tests/module-*/*.test.js tests/shopify-live/*.test.js` | Every Code node and SQL query (SQL runs in a transaction that is rolled back); sends nothing |
 | Customer journey | `node tests/journey/run-journey.js` | Modules 1 → 2b → 3a → 3b → 7 working together |
 | AI question set | `node tests/ai-quality/run-ai-quality.js` | 15 fixed support questions: routing and safety must pass, content is scored |
 | End-to-end runs | `tests/send_webhook.py`, `tests/module-*/send_*.py` | Each module against the live workflows; results in [tests/test-results.md](tests/test-results.md) |
@@ -106,7 +108,9 @@ Every test scenario from the spec and where it is tested: [tests/test-cases.md](
 ## Project layout
 
 ```
-docker-compose.yml        all services
+docker-compose.yml        all services (+ profile "tunnel" for the live Shopify demo)
+infra/                    webhook-gate config for the live Shopify demo
+scripts/                  live Shopify demo, knowledge-base helpers
 database/                 schema.sql, seed.sql, migrations, init + reset scripts
 mock-data/                simulated store data (the seed's single source)
 workflows/modules/        n8n workflow exports, one per module

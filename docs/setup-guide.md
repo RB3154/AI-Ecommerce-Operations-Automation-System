@@ -285,7 +285,7 @@ because of it.
 
 ## Mock mode vs live mode
 `APP_MODE=mock` (the default): Shopify data comes from the seeded `ecommerce` database, every simulated row is marked `is_simulated = true`, and simulated refunds get the status `simulated`, never `refunded`.
-`APP_MODE=live`: a real Shopify development store (set up in a later phase).
+`APP_MODE=live`: a real Shopify development store sends the webhooks through a demo-only tunnel. Setup and runbook: [shopify-live-setup.md](shopify-live-setup.md).
 
 ## Deploying to a server
 

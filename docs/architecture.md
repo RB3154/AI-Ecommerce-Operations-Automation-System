@@ -142,3 +142,10 @@ to human review, reminders and reports use a fixed text.
 `tests/`; simulated rows are flagged and refunds are only `simulated`. `APP_MODE=live` is for a Shopify development
 store: the webhooks come from Shopify itself, and real refunds stay out of scope until a person-approved Shopify
 refund step is added.
+
+During a live demo only, a Cloudflare quick tunnel (`cloudflared`, Compose profile `tunnel`) gives n8n a public HTTPS
+address. It points at `webhook-gate` (nginx), which forwards only `POST /webhook/shopify/orders-create`,
+`…/inventory-levels-update` and `…/checkouts-create` to n8n and answers 404 to everything else, so the editor, the REST
+API and the other webhooks stay local. `scripts/shopify-demo.js start|stop|status` runs the tunnel and keeps one Shopify
+webhook subscription per topic pointing at the current tunnel URL. The mock senders refuse to run while `APP_MODE=live`.
+See [shopify-live-setup.md](shopify-live-setup.md).

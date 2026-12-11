@@ -35,3 +35,31 @@ test('localBase (L-1): only localhost / 127.0.0.1 targets are allowed, since req
   for (const bad of ['http://evil.example.com', 'https://localhost.evil.com', 'http://10.0.0.5:5679', 'not a url'])
     assert.throws(() => localBase(bad), /only localhost/);
 });
+
+// Shopify live demo: while APP_MODE=live, mock senders must not send (fake data would be saved as real).
+test('assertMockMode: refuses when APP_MODE is live, allows mock or unset', () => {
+  const { assertMockMode } = require('./env');
+  const saved = process.env.APP_MODE;
+  delete process.env.APP_MODE;
+  try {
+    assert.throws(() => assertMockMode({ APP_MODE: 'live' }), /APP_MODE is live: mock senders are off/);
+    assert.doesNotThrow(() => assertMockMode({ APP_MODE: 'mock' }));
+    assert.doesNotThrow(() => assertMockMode({}));
+    process.env.APP_MODE = 'live';
+    assert.throws(() => assertMockMode({ APP_MODE: 'mock' }), /APP_MODE is live/);
+  } finally {
+    if (saved === undefined) delete process.env.APP_MODE; else process.env.APP_MODE = saved;
+  }
+});
+
+test('postShopify: refuses before sending when APP_MODE is live', async () => {
+  const { postShopify } = require('./http');
+  const saved = process.env.APP_MODE;
+  process.env.APP_MODE = 'live';
+  try {
+    await assert.rejects(postShopify('/webhook/shopify/orders-create', {}, { topic: 'orders/create', webhookId: 'x', secret: 'k' }),
+      /APP_MODE is live/);
+  } finally {
+    if (saved === undefined) delete process.env.APP_MODE; else process.env.APP_MODE = saved;
+  }
+});
