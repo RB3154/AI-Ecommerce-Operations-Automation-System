@@ -280,3 +280,40 @@ because of it.
 ## Mock mode vs live mode
 `APP_MODE=mock` (the default): Shopify data comes from the seeded `ecommerce` database, every simulated row is marked `is_simulated = true`, and simulated refunds get the status `simulated`, never `refunded`.
 `APP_MODE=live`: a real Shopify development store (set up in a later phase).
+
+## Deploying to a server
+
+The project runs the same way on one Linux server with Docker Compose. The changes are about reaching it safely from
+the internet (Shopify must be able to call the webhooks) and keeping its data. Variable names below were checked
+against the n8n docs for n8n 2.x.
+
+1. **Copy the project and create `.env` on the server only.** Fill every value with new, long random secrets
+   (`N8N_ENCRYPTION_KEY`, database passwords, `SHOPIFY_WEBHOOK_SECRET`, the three form secrets). Never copy your
+   laptop's `.env`, never commit it, and keep `N8N_ENCRYPTION_KEY` safe: if it changes, saved credentials can't be read.
+2. **Put HTTPS in front of n8n.** Run a reverse proxy (Caddy, which gets certificates automatically, or nginx with
+   Let's Encrypt) on ports 80/443, pointing to n8n's port 5678. The proxy must pass the `X-Forwarded-For`,
+   `X-Forwarded-Host` and `X-Forwarded-Proto` headers. Point a DNS name (for example `n8n.example.com`) at the server.
+3. **Tell n8n its public address** in the `n8n` service's environment:
+   - `N8N_HOST=n8n.example.com` (the host name only)
+   - `N8N_PROTOCOL=https`
+   - `N8N_WEBHOOK_URL=https://n8n.example.com/` (the public URL that n8n shows and registers for webhooks; it replaces
+     `WEBHOOK_URL`, deprecated since n8n 2.35.0, which this project's `docker-compose.yml` still uses locally)
+   - `N8N_EDITOR_BASE_URL=https://n8n.example.com/`
+   - `N8N_PROXY_HOPS=1` (one proxy in front; lets n8n trust the forwarded headers)
+4. **Keep the other services private.** Postgres, Qdrant, Ollama and Mailpit must not be reachable from the internet:
+   keep their ports bound to `127.0.0.1` as in `docker-compose.yml` (or remove the `ports:` lines), and allow only
+   80/443 (and SSH) in the server firewall. Protect the n8n editor with its own login and a strong owner password.
+5. **Use real email and Slack.** Replace Mailpit with a real SMTP provider in the n8n "SMTP" credential, and point the
+   Slack credential at the real workspace.
+6. **Back up the data volumes** regularly: `postgres_data` (business data and n8n's own database), `n8n_data`
+   (encryption key file and settings) and `qdrant_data` (the knowledge base, which can also be rebuilt with Module 2a).
+   For Postgres, a nightly `docker compose exec postgres pg_dumpall -U db_admin > backup.sql`, copied off the server,
+   is the simplest. Test a restore once.
+7. **Import and publish the workflows** as in step 4 above, then send one signed test webhook to the public URL.
+8. **Going live with Shopify (`APP_MODE=live`).** Use a Shopify **development store** first: create the webhooks
+   (`orders/create`, `checkouts/create`, `inventory_levels/update`) pointing to `https://n8n.example.com/webhook/shopify/...`,
+   put the store's webhook signing secret in `SHOPIFY_WEBHOOK_SECRET`, and switch `APP_MODE=live`. Module 3b refuses
+   live refunds (501) until a person-approved Shopify refund step is built.
+
+Not covered yet: an alarm when n8n itself is down (a Prometheus + Grafana setup is planned). Docker restarts a stopped
+container (`restart: unless-stopped`), and Shopify retries webhooks it could not deliver.
