@@ -297,7 +297,7 @@ against the n8n docs for n8n 2.x.
    - `N8N_HOST=n8n.example.com` (the host name only)
    - `N8N_PROTOCOL=https`
    - `N8N_WEBHOOK_URL=https://n8n.example.com/` (the public URL that n8n shows and registers for webhooks; it replaces
-     `WEBHOOK_URL`, deprecated since n8n 2.35.0, which this project's `docker-compose.yml` still uses locally)
+     `WEBHOOK_URL`, deprecated since n8n 2.35.0; `docker-compose.yml` already uses the new name with the local address)
    - `N8N_EDITOR_BASE_URL=https://n8n.example.com/`
    - `N8N_PROXY_HOPS=1` (one proxy in front; lets n8n trust the forwarded headers)
 4. **Keep the other services private.** Postgres, Qdrant, Ollama and Mailpit must not be reachable from the internet:

@@ -11,6 +11,7 @@ const { execFileSync } = require('node:child_process');
 const { secret, ROOT } = require('../lib/env');
 const { postShopify } = require('../lib/http');
 const { queryRows, lit } = require('../lib/db');
+const { maskEmail } = require('../lib/mask');
 
 const execSql = (sql) => execFileSync('docker', ['compose', 'exec', '-T', 'postgres', 'psql', '-U', 'ecommerce_app', '-d', 'ecommerce',
   '-v', 'ON_ERROR_STOP=1', '-At', '-c', sql], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -36,7 +37,7 @@ async function main() {
       ['received_count 1 → 2', after.received_count === before.received_count + 1, `${before.received_count} → ${after.received_count}`],
       ['last_received_at unchanged', after.last_received_at === before.last_received_at, `${before.last_received_at} → ${after.last_received_at}`],
     ];
-    for (const [name, pass, got] of checks) console.log(`${pass ? 'PASS' : 'FAIL'} ${name} (got ${got})`);
+    for (const [name, pass, got] of checks) console.log(maskEmail(`${pass ? 'PASS' : 'FAIL'} ${name} (got ${got})`));
     ok = checks.every((c) => c[1]);
   } finally {
     execSql(`UPDATE processed_events SET status = 'completed', completed_at = now() WHERE source = 'shopify' AND event_id = ${lit(id)}`);
@@ -46,4 +47,4 @@ async function main() {
   process.exit(ok ? 0 : 1);
 }
 
-main().catch((e) => { console.log(`FAIL: ${e.message}`); process.exit(1); });
+main().catch((e) => { console.log(maskEmail(`FAIL: ${e.message}`)); process.exit(1); });

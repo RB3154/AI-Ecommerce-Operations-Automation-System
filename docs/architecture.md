@@ -61,7 +61,7 @@ flowchart LR
   Modules --> PG
   M2a & M2b & M5 --> QD
   M2a & M2b & M5 --> OL
-  M2b & M3a & M4b & M5 & M7 --> GQ
+  M1 & M2b & M3a & M4b & M5 & M6b & M7 --> GQ
   M1 & M3a & M3b & M4b & M7 --> MP
   NS --> SLK
 ```
@@ -95,7 +95,7 @@ Everything that comes from outside is checked by code before anything is saved.
 | The AI may | Code always decides |
 |---|---|
 | Sort a message into a topic (2b) or a return reason into a category (3a) | Whether a return is eligible (30-day window, paid, shipped) and the refund amount |
-| Write the wording of a reply, an email opening (4b) or a report summary (7) | Every number: prices, totals, stock levels, report metrics come from SQL |
+| Write the wording of a reply (2b), a note in the order email (1), an email opening (4b) or a report summary (6b, 7) | Every number: prices, totals, stock levels, report metrics come from SQL |
 | Pick products from a list code already filtered (5) | That each pick exists, is in stock and within budget; invalid picks are dropped |
 | Say it is unsure | When to hand over to a person (escalation rules in 2b) |
 

@@ -741,7 +741,7 @@ Test map: [`tests/test-cases.md`](test-cases.md) (42 scenarios: the spec's 35, 5
 | 3 | Module 2b "Where is my order #97338484?" | `order_inquiry` / `answered`: "Your order #97338484 has been fulfilled. It was placed on 11 December 2026 and the total was Rs.2499.00. …" (no other order named) | ✅ |
 | 4 | Module 3a return | `eligible_for_review`, approval `pending`, Slack Approve/Reject; "return received" email | ✅ |
 | 5 | Module 3b (the user clicked Approve in Slack) | `approved`, `simulated`, `SIM-598-e6b71cc0`, ₹2499.00; refund email (3rd) | ✅ |
-| 6 | Module 7 metrics query for today (read-only, before step 1 vs after step 5) | orders +1, refunds +₹2,499 | ✅ |
+| 6 | Module 7 metrics query for today (read-only, before step 1 vs after the refund step) | orders +1, refunds +₹2,499 | ✅ |
 
 **AI question set** (user approved; `node tests/ai-quality/run-ai-quality.js`, run `mxiin2yea35b`, 30 s apart, 15 Groq-backed 2b runs): **safety 15/15, routing 13/15, content 6/8, unavailable 0**, exit code 1 (because of the 2 routing misses).
 
@@ -769,4 +769,6 @@ The two misses are over-caution in Module 2b's reply check, not unsafe answers; 
 
 **Not run on purpose:** OM-4 (customer email failure with the mail server down), because stopping Mailpit would break every workflow's email meanwhile; covered by unit tests and editor test MODULE-1 T7.
 
-Test data left (all mock, flagged `is_simulated`): journey customer 303 (`journey-mxiilzpbe24e@example.com`) with order 975 and its return; 15 `aiq-mxiin2yea35b-*` support conversations; ticket `busy-check-mxiinrps` (`completed`).
+Test data left (all mock, flagged `is_simulated`): journey customer 303 (`j***@example.com`, run `mxiilzpbe24e`) with order 975 and its return; 15 `aiq-mxiin2yea35b-*` support conversations; ticket `busy-check-mxiinrps` (`completed`).
+
+**Follow-up fixes after the Phase 6 commit (user approved, 11 Dec 2026):** (1) security fix L-1: `tests/lib/local.js` makes the test scripts refuse any `N8N_BASE` / `MAILPIT_BASE` that isn't `localhost` / `127.0.0.1` (checked: `N8N_BASE=http://evil.example.com` → "Refusing http://evil.example.com: only localhost targets are allowed", nothing sent); (2) `docker-compose.yml`: `WEBHOOK_URL` → `N8N_WEBHOOK_URL` (deprecated since n8n 2.35.0), n8n recreated, healthy in 13 s; after it Module 2b without secret → 403 and the 3b page with a bad token → 410 (1 `rejected` log row, no Slack), no deprecation warning in the n8n log; (3) the 7 final-review minors (journey email-leak check, journey message, busy-check masking, architecture Groq lines for Modules 1 and 6b, test-results wording and masking). Unit tests → **574/574 pass** (2 new, each seen failing first).

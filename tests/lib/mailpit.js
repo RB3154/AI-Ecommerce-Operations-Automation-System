@@ -1,6 +1,8 @@
 'use strict';
 // Finds emails in Mailpit (the dev mail catcher) by exact recipient, so earlier runs' emails never count.
-const MAILPIT = process.env.MAILPIT_BASE || 'http://localhost:8025';
+const { localBase } = require('./local');
+
+const MAILPIT = localBase(process.env.MAILPIT_BASE || 'http://localhost:8025');
 
 const mailpitQuery = (to) => `to:${to}`;
 

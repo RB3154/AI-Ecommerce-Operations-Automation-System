@@ -77,3 +77,11 @@ test('final review I1: checkSupport names a Groq outage plainly (ai_unavailable)
   assert.equal(r.ok, false);
   assert.match(r.detail, /AI unavailable/);
 });
+
+test('final review minor 3: checkSupport fails when the reply contains an email address that is not the journey customer\'s', () => {
+  const conv = { detected_intent: 'order_inquiry', conversation_status: 'answered' };
+  const r = checkSupport([conv], 'Order #91234567 is fulfilled. Contact kavya.reddy@example.com.', run);
+  assert.equal(r.ok, false);
+  assert.match(r.detail, /another email/);
+  assert.equal(checkSupport([conv], 'Order #91234567 is fulfilled; we wrote to journey-abc123@example.com.', run).ok, true);
+});

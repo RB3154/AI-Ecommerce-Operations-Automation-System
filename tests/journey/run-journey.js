@@ -91,7 +91,7 @@ async function main() {
   const saved = C.checkOrder(orderRows, customers, run);
   const mail = saved.ok ? await mailCount(run.email, 1) : null;
   report('Module 1 · new order', saved.ok && !mail ? { ok: false, detail: 'order saved but no confirmation email in Mailpit after 60 s' }
-    : { ...saved, detail: `${saved.detail}; confirmation email in Mailpit` });
+    : { ...saved, detail: saved.ok ? `${saved.detail}; confirmation email in Mailpit` : saved.detail });
   const again = await postShopify('/webhook/shopify/orders-create', order, shopify);
   report('Module 1 · same delivery again', C.checkDuplicate(again,
     queryRows(`SELECT id FROM orders WHERE shopify_order_id = ${lit(run.orderId)}`)));

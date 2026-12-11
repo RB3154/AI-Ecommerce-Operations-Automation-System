@@ -27,3 +27,11 @@ test('notPublishedError: a 404 from a webhook says which workflow path is not pu
 test('mailpitQuery: searches by the exact recipient address', () => {
   assert.equal(mailpitQuery('journey-abc@example.com'), 'to:journey-abc@example.com');
 });
+
+test('localBase (L-1): only localhost / 127.0.0.1 targets are allowed, since requests carry signed secrets', () => {
+  const { localBase } = require('./local');
+  assert.equal(localBase('http://localhost:5679'), 'http://localhost:5679');
+  assert.equal(localBase('http://127.0.0.1:8025/'), 'http://127.0.0.1:8025');
+  for (const bad of ['http://evil.example.com', 'https://localhost.evil.com', 'http://10.0.0.5:5679', 'not a url'])
+    assert.throws(() => localBase(bad), /only localhost/);
+});

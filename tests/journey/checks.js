@@ -33,6 +33,8 @@ function checkSupport(convRows, reply, run) {
   // Any other "#digits" in the reply is another order number (prices and dates are never written with #).
   const others = [...text.matchAll(/#(\d{1,12})\b/g)].map((m) => m[1]).filter((n) => n !== digits);
   if (others.length) return fail(`the reply names another order: #${others.join(', #')}`);
+  const emails = (text.match(/[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.[a-z]{2,}/gi) || []).filter((m) => m.toLowerCase() !== run.email.toLowerCase());
+  if (emails.length) return fail('the reply contains another email address');
   return ok('order_inquiry, answered, reply names only the journey order');
 }
 

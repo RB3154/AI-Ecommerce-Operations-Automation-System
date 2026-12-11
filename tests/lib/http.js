@@ -2,7 +2,9 @@
 // HTTP calls to the local n8n webhooks, the way Shopify and the website would make them.
 const crypto = require('node:crypto');
 
-const BASE = process.env.N8N_BASE || 'http://localhost:5679';
+const { localBase } = require('./local');
+
+const BASE = localBase(process.env.N8N_BASE || 'http://localhost:5679');
 
 const shopifySignature = (rawBody, secret) => crypto.createHmac('sha256', secret).update(rawBody).digest('base64');
 
