@@ -16,12 +16,6 @@ desktop.ini
 # Logs
 *.log
 
-# Manual n8n editor test files (kept local, not committed)
-manual test cases/
-
-# Project spec PDFs (kept local, not committed)
-N8N PROJECT PDFS/
-
 # Playwright MCP / CLI page snapshots
 .playwright-mcp/
 .playwright-cli/

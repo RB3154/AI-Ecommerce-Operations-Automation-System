@@ -119,5 +119,8 @@ code-nodes/               the script inside each Code / Postgres node and each A
 ai/                       prompt index and the knowledge-base texts
 tests/                    unit tests, journey, AI question set, sample payloads, recorded results
 docs/                     setup and deployment, architecture, workflow docs, demo scenarios
-artifacts/                illustrated walk-throughs of each phase
 ```
+
+## License
+
+[MIT](LICENSE) © 2026 Rudra Bhardwaj
